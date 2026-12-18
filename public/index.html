@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#05070d" />
+    <meta name="description" content="لوحة متابعة نقاط وأداء فريق سوني" />
+    <title>فريق سوني · متابعة النقاط والأداء</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff8a1f'/%3E%3Cstop offset='1' stop-color='%23ffd27a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230a1220'/%3E%3Cpath d='M14 44 L26 30 L36 38 L50 18' fill='none' stroke='url(%23g)' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="brand" href="#dashboard" aria-label="فريق سوني">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="34" height="34">
+            <defs>
+              <linearGradient id="markGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ff8a1f" />
+                <stop offset="1" stop-color="#ffd27a" />
+              </linearGradient>
+            </defs>
+            <rect x="1.5" y="1.5" width="45" height="45" rx="13" fill="rgba(255,138,31,0.10)" stroke="rgba(255,210,122,0.35)" />
+            <path d="M11 33 L20 22 L28 28 L37 15" fill="none" stroke="url(#markGrad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="37" cy="15" r="2.6" fill="#ffd27a" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>فريق سوني</strong>
+          <small>متابعة النقاط والأداء</small>
+        </span>
+      </a>
+
+      <nav class="tabs" id="tabs" aria-label="أقسام اللوحة">
+        <button type="button" class="tab" data-view="dashboard">لوحة الفريق</button>
+        <button type="button" class="tab" data-view="kpi">مؤشرات الأداء</button>
+        <button type="button" class="tab" data-view="monthly">التقييم الشهري</button>
+        <button type="button" class="tab" data-view="admin" id="tabAdmin" hidden>الإدارة</button>
+      </nav>
+
+      <div class="account">
+        <span class="role-badge" id="roleBadge">زائر</span>
+        <button type="button" class="btn small ghost" id="refreshBtn" title="تحديث البيانات">تحديث</button>
+        <button type="button" class="btn small ghost" id="loginBtn">دخول المدير</button>
+        <button type="button" class="btn small ghost" id="logoutBtn" hidden>خروج</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <div class="banner error" id="errorBanner" hidden>
+        <div class="banner-text">
+          <strong>مش قادر أحمّل البيانات</strong>
+          <span id="errorText">—</span>
+        </div>
+        <div class="banner-actions">
+          <button type="button" class="btn small primary" id="errorRetryBtn">جرّب تاني</button>
+        </div>
+      </div>
+
+      <div class="banner" id="sampleBanner" hidden>
+        <div class="banner-text">
+          <strong>دي بيانات تجريبية</strong>
+          <span>اتزرعت عشان تشوف شكل اللوحة والرسومات. امسحها من صفحة الإدارة في أي وقت، وأي بيانات حقيقية هتضيفها مش هتتأثر.</span>
+        </div>
+        <div class="banner-actions">
+          <button type="button" class="btn small primary" id="bannerClearBtn" hidden>مسح البيانات التجريبية</button>
+          <button type="button" class="btn small ghost" id="bannerAdminBtn">صفحة الإدارة</button>
+        </div>
+      </div>
+
+      <!-- ============================ dashboard ============================ -->
+      <section class="view" id="view-dashboard">
+        <div class="view-head">
+          <div>
+            <h2>لوحة الفريق</h2>
+            <p class="sub">ترتيب الأعضاء حسب مجموع النقاط من أول يوم لآخر يوم مسجّل.</p>
+          </div>
+          <div class="head-chip" id="dashboardRange">—</div>
+        </div>
+
+        <div class="stats">
+          <article class="stat">
+            <span class="stat-label">أعضاء الفريق</span>
+            <strong class="stat-value" id="statMembers">—</strong>
+            <span class="stat-note" id="statMembersNote">—</span>
+          </article>
+          <article class="stat">
+            <span class="stat-label">إجمالي النقاط</span>
+            <strong class="stat-value" id="statPoints">—</strong>
+            <span class="stat-note" id="statPointsNote">—</span>
+          </article>
+          <article class="stat">
+            <span class="stat-label">متوسط النقاط للعضو</span>
+            <strong class="stat-value" id="statAverage">—</strong>
+            <span class="stat-note">من إجمالي النقاط ÷ عدد الأعضاء</span>
+          </article>
+          <article class="stat">
+            <span class="stat-label">آخر تسجيل</span>
+            <strong class="stat-value" id="statLastDate">—</strong>
+            <span class="stat-note" id="statLastNote">—</span>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>ترتيب الفريق</h3>
+            <span class="muted" id="rankingNote"></span>
+          </div>
+          <ol class="ranking" id="rankingList"></ol>
+          <p class="empty" id="rankingEmpty" hidden>مفيش أعضاء لسه. ضيف أعضاء من صفحة الإدارة.</p>
+        </article>
+      </section>
+
+      <!-- ============================== kpi =============================== -->
+      <section class="view" id="view-kpi" hidden>
+        <div class="view-head">
+          <div>
+            <h2>مؤشرات الأداء</h2>
+            <p class="sub">تطوّر نقاط كل عضو يوم بيوم. كل خط لعضو، والنقاط والتواريخ ظاهرة على الخط.</p>
+          </div>
+          <div class="head-chip" id="kpiRange">—</div>
+        </div>
+
+        <article class="card chart-card">
+          <div class="card-head">
+            <h3>تطوّر نقاط كل عضو</h3>
+            <div class="seg small" id="kpiMode">
+              <button type="button" data-mode="cumulative" class="active">تراكمي</button>
+              <button type="button" data-mode="daily">نقاط كل يوم</button>
+            </div>
+          </div>
+          <div class="legend" id="kpiLegend"></div>
+          <div class="chart-host" id="kpiChart" role="img" aria-label="خطوط تطوّر نقاط الأعضاء"></div>
+          <p class="empty" id="kpiEmpty" hidden>لسه مفيش نقاط مسجّلة. أول ما تضيف نقاط هيظهر الخط هنا.</p>
+          <p class="chart-foot muted" id="kpiFoot">دوس على أي خط أو اسمه عشان تبرزه لوحده، ودوس تاني (أو على مساحة فاضية) عشان تلغي.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>سجل النقاط</h3>
+            <span class="muted" id="logCount"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="table" id="logTable">
+              <thead>
+                <tr>
+                  <th>التاريخ</th>
+                  <th>العضو</th>
+                  <th>النقاط</th>
+                  <th class="note-cell">ملاحظة</th>
+                  <th id="logActionsHead" hidden></th>
+                </tr>
+              </thead>
+              <tbody id="logBody"></tbody>
+            </table>
+          </div>
+          <p class="empty" id="logEmpty" hidden>السجل فاضي.</p>
+        </article>
+      </section>
+
+      <!-- ============================ monthly ============================= -->
+      <section class="view" id="view-monthly" hidden>
+        <div class="view-head">
+          <div>
+            <h2>التقييم الشهري</h2>
+            <p class="sub">أداء الفريق شهر بشهر، وتفصيل كل عضو في الشهور المسجّلة.</p>
+          </div>
+          <div class="head-chip" id="monthlyRange">—</div>
+        </div>
+
+        <article class="card chart-card">
+          <div class="card-head">
+            <h3>نقاط الفريق شهرياً</h3>
+            <span class="muted">مجموع نقاط كل الأعضاء في الشهر</span>
+          </div>
+          <div class="legend" id="monthlyLegend"></div>
+          <div class="chart-host" id="monthlyChart" role="img" aria-label="خطوط نقاط الفريق شهرياً"></div>
+          <p class="empty" id="monthlyEmpty" hidden>لسه مفيش شهور مسجّلة.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>تقييم شهر</h3>
+            <div class="chips" id="monthChips"></div>
+          </div>
+          <div id="monthDetail" class="month-detail"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>أداء كل عضو في كل شهر</h3>
+            <span class="muted">النقاط والترتيب داخل كل شهر</span>
+          </div>
+          <div class="table-wrap">
+            <table class="table" id="monthTable">
+              <thead id="monthTableHead"></thead>
+              <tbody id="monthTableBody"></tbody>
+            </table>
+          </div>
+          <p class="empty" id="monthTableEmpty" hidden>مفيش بيانات كفاية.</p>
+        </article>
+      </section>
+
+      <!-- ============================= admin ============================== -->
+      <section class="view" id="view-admin" hidden>
+        <div class="view-head">
+          <div>
+            <h2>الإدارة</h2>
+            <p class="sub">إضافة وتعديل النقاط، إدارة الأعضاء، وتغيير كلمة السر. كل تعديل بيتحفظ كـ commit في المخزن.</p>
+          </div>
+          <div class="head-chip" id="adminRepoChip">صلاحية مدير</div>
+        </div>
+
+        <div class="admin-grid">
+          <article class="card">
+            <div class="card-head"><h3>إضافة نقاط</h3></div>
+            <form id="addEntryForm" class="form">
+              <div class="field">
+                <label for="entryMember">العضو</label>
+                <select id="entryMember" required></select>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="entryPoints">النقاط</label>
+                  <input type="number" id="entryPoints" step="1" min="-1000" max="1000" value="10" required />
+                </div>
+                <div class="field">
+                  <label for="entryDate">التاريخ</label>
+                  <input type="date" id="entryDate" required />
+                </div>
+              </div>
+              <div class="field">
+                <label for="entryNote">ملاحظة (اختياري)</label>
+                <input type="text" id="entryNote" maxlength="200" placeholder="مثال: 3 ريلز + تفاعل" />
+              </div>
+              <button type="submit" class="btn primary">حفظ النقاط</button>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h3>الأعضاء</h3></div>
+            <form id="addMemberForm" class="form inline">
+              <input type="text" id="memberName" maxlength="60" placeholder="اسم العضو" required />
+              <input type="color" id="memberColor" value="#ff8a1f" aria-label="لون العضو" />
+              <button type="submit" class="btn primary small">إضافة</button>
+            </form>
+            <ul class="member-admin" id="memberAdminList"></ul>
+          </article>
+
+          <article class="card wide">
+            <div class="card-head">
+              <h3>تعديل النقاط المسجّلة</h3>
+              <span class="muted">اضغط «تعديل» على أي سطر لتغيير العضو أو النقاط أو التاريخ.</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table" id="adminLogTable">
+                <thead>
+                  <tr>
+                    <th>التاريخ</th>
+                    <th>العضو</th>
+                    <th>النقاط</th>
+                    <th class="note-cell">ملاحظة</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="adminLogBody"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="adminLogEmpty" hidden>مفيش حركات مسجّلة.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h3>كلمة سر المدير</h3></div>
+            <p class="muted small">بتتخزن في <code>data/config.json</code> كـ bcrypt hash، ومش موجودة نص صريح في أي مكان.</p>
+            <form id="passwordForm" class="form">
+              <div class="field">
+                <label for="currentPassword">كلمة السر الحالية</label>
+                <input type="password" id="currentPassword" autocomplete="current-password" required />
+              </div>
+              <div class="field">
+                <label for="newPassword">كلمة السر الجديدة (8 حروف على الأقل)</label>
+                <input type="password" id="newPassword" autocomplete="new-password" minlength="8" required />
+              </div>
+              <div class="field">
+                <label for="confirmPassword">تأكيد كلمة السر</label>
+                <input type="password" id="confirmPassword" autocomplete="new-password" minlength="8" required />
+              </div>
+              <button type="submit" class="btn primary">تغيير كلمة السر</button>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h3>إعدادات وبيانات</h3></div>
+            <p class="muted small">
+              الدخول كمدير بيحتاج كلمة السر + مفتاح كتابة (توكن) للمخزن، والمفتاح متخزن في المتصفح ده بس.
+              لو سجلت خروج، هتحتاج تلصقه تاني.
+            </p>
+            <div class="admin-actions">
+              <button type="button" class="btn ghost" id="exportBtn">تنزيل CSV</button>
+              <button type="button" class="btn danger" id="clearSampleBtn">مسح البيانات التجريبية</button>
+              <button type="button" class="btn ghost" id="adminLogoutBtn">تسجيل الخروج</button>
+            </div>
+            <p class="muted small">مسح البيانات التجريبية بيشيل النقاط والأعضاء اللي اتزرعوا كمثال بس. لو كنت ضفت نقاط حقيقية لعضو من الأعضاء التجريبية، العضو هيفضل وبياناته الحقيقية مش هتتأثر.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="view-locked" hidden>
+        <article class="card locked">
+          <h2>مش قادر أفتح اللوحة</h2>
+          <p class="muted" id="lockedText">جرّب تحديث الصفحة، أو اتأكد إن ملف البيانات موجود في المخزن.</p>
+          <button type="button" class="btn primary" id="lockedRetryBtn">جرّب تاني</button>
+        </article>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>فريق سوني · متابعة النقاط والأداء</span>
+      <span class="muted small" id="footerNote">—</span>
+    </footer>
+
+    <!-- login dialog -->
+    <div class="overlay" id="loginOverlay" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+        <h2 id="loginTitle">دخول المدير</h2>
+        <form id="adminLoginForm" class="form">
+          <div class="field">
+            <label for="adminPassword">كلمة سر المدير</label>
+            <input type="password" id="adminPassword" autocomplete="current-password" required />
+          </div>
+          <button type="submit" class="btn primary">دخول</button>
+        </form>
+        <p class="muted small">كل الناس بتشوف اللوحة للقراءة فقط. المدير بس بيدخل بكلمة السر عشان يضيف أو يعدّل.</p>
+        <button type="button" class="btn ghost close-btn" data-close>إلغاء</button>
+      </div>
+    </div>
+
+    <!-- entry edit dialog -->
+    <div class="overlay" id="entryOverlay" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="entryTitle">
+        <h2 id="entryTitle">تعديل حركة</h2>
+        <form id="editEntryForm" class="form">
+          <input type="hidden" id="editEntryId" />
+          <div class="field">
+            <label for="editMember">العضو</label>
+            <select id="editMember" required></select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="editPoints">النقاط</label>
+              <input type="number" id="editPoints" step="1" min="-1000" max="1000" required />
+            </div>
+            <div class="field">
+              <label for="editDate">التاريخ</label>
+              <input type="date" id="editDate" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="editNote">ملاحظة</label>
+            <input type="text" id="editNote" maxlength="200" />
+          </div>
+          <div class="dialog-actions">
+            <button type="submit" class="btn primary">حفظ</button>
+            <button type="button" class="btn danger" id="deleteEntryBtn">حذف</button>
+            <button type="button" class="btn ghost" data-close>إلغاء</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <script src="js/site-config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
