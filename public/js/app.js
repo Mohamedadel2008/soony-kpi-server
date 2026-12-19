@@ -613,14 +613,15 @@
     if ($('kpiMonthLabel')) $('kpiMonthLabel').textContent = currentMonthLabel();
 
     const hasData = scoped.length > 0;
-    ['chartHost', 'topChart', 'movesChart'].forEach((id) => {
+    ['chartHost'].forEach((id) => {
       if ($(id)) $(id).hidden = !hasData;
     });
+    if ($('kpiStatsCard')) $('kpiStatsCard').hidden = !hasData;
     if ($('kpiEmpty')) $('kpiEmpty').hidden = hasData;
     if ($('legend')) $('legend').hidden = !hasData;
     if ($('chartHint')) $('chartHint').hidden = !hasData;
 
-    const { dates, realDates } = cumulativeByDate(scoped);
+    const { dates } = cumulativeByDate(scoped);
 
     if (hasData) {
       /* ---------- نقاط الفريق: كل الأعضاء على رسم واحد + خط الإجمالي ---------- */
@@ -650,13 +651,24 @@
           teamSeries.push({ id: m.id, name: m.name, color: colorOf(m.id), weight: 2, values });
         });
       } else {
+        /* كل يوم: نفس الخطوط، بس كل نقطة هي نقاط اليوم نفسه مش المجموع */
+        teamSeries.push({
+          id: 'team',
+          name: 'الفريق',
+          color: LIGHT_THEME ? '#17131C' : '#F6F1EC',
+          weight: 3.2,
+          bubble: true,
+          values: dates.map((d) =>
+            scoped.filter((e) => e.date === d).reduce((sum, e) => sum + e.points, 0)
+          ),
+        });
         members.forEach((m) => {
           teamSeries.push({
             id: m.id,
             name: m.name,
             color: colorOf(m.id),
             weight: 2,
-            values: realDates.map((d) =>
+            values: dates.map((d) =>
               scoped.filter((e) => e.date === d && e.memberId === m.id).reduce((sum, e) => sum + e.points, 0)
             ),
           });
@@ -664,44 +676,10 @@
       }
       drawChart($('chartHost'), dates, teamSeries, { highlight: state.highlight });
 
-      /* ---------- أعلى عضو: أعلى رصيد تراكمي بين الأعضاء في كل يوم ---------- */
-      const perMemberCumulative = members.map((m) => {
-        let running = 0;
-        return dates.map((d) => {
-          running += scoped
-            .filter((e) => e.date === d && e.memberId === m.id)
-            .reduce((sum, e) => sum + e.points, 0);
-          return running;
-        });
-      });
-      const topCumulative = dates.map((d, i) => {
-        const dayValues = members.map((m) =>
-          scoped.filter((e) => e.date === d && e.memberId === m.id).reduce((sum, e) => sum + e.points, 0)
-        );
-        if (state.mode === 'daily') return Math.max.apply(null, dayValues.concat([0]));
-        return Math.max.apply(null, perMemberCumulative.map((series) => series[i]).concat([0]));
-      });
-      drawChart($('topChart'), dates, [
-        { id: 'top', name: 'أعلى عضو', color: '#FF8A1F', weight: 2.4, bubble: true, values: topCumulative },
-      ], { bubbleFormat: (v) => nf.format(v) });
-
-      /* ---------- عدد الحركات ---------- */
-      const moveCounts = realDates.map((d) => scoped.filter((e) => e.date === d).length);
-      let movesRunning = 0;
-      const moveValues = state.mode === 'cumulative'
-        ? dates.map((d) => {
-            movesRunning += scoped.filter((e) => e.date === d).length;
-            return movesRunning;
-          })
-        : moveCounts;
-      drawChart($('movesChart'), dates, [{ id: 'moves', name: 'حركات', color: '#FFB259', weight: 2.2, bubble: true, values: moveValues }], {
-        bubbleFormat: (v) => nf.format(v),
-      });
-
       if ($('chartHint')) {
         $('chartHint').textContent =
           state.mode === 'daily'
-            ? 'كل عمود مجموعة نقاط عضو في اليوم. دوس على اسم عضو تبرز أعمدته.'
+            ? 'كل نقطة هي نقاط العضو في اليوم، والخط بيوصل بينها. دوس على اسم عضو تبرز خطه.'
             : 'كل الأعضاء على رسم واحد، والخط الفاتح إجمالي الفريق. دوس على اسم عضو تبرز خطه، ودوس تاني ترجع للكل.';
       }
 
@@ -731,7 +709,7 @@
       }
     }
 
-    /* ---------- الأرقام اللي فوق الرسومات ---------- */
+    /* ---------- أرقام الفترة ---------- */
     const scopeTotals = totalsOf(scoped);
     const scopeTotal = Array.from(scopeTotals.values()).reduce((a, b) => a + b, 0);
     let leader = null;
@@ -739,11 +717,10 @@
       const v = scopeTotals.get(m.id) || 0;
       if (!leader || v > leader.points) leader = { name: m.name, points: v };
     });
-    if ($('chartTotal')) $('chartTotal').textContent = nf.format(scopeTotal);
-    if ($('chartDelta')) $('chartDelta').textContent = `${nf.format(scoped.length)} ${moveNoun(scoped.length)} في ${currentMonthLabel()}`;
-    if ($('topTotal')) $('topTotal').textContent = nf.format(leader ? leader.points : 0);
-    if ($('topName')) $('topName').textContent = leader && leader.points ? leader.name : 'لسه مفيش نقاط';
-    if ($('movesTotal')) $('movesTotal').textContent = nf.format(scoped.length);
+    if ($('kpiStatPoints')) $('kpiStatPoints').textContent = nf.format(scopeTotal);
+    if ($('kpiStatMoves')) $('kpiStatMoves').textContent = nf.format(scoped.length);
+    if ($('kpiStatMovesLabel')) $('kpiStatMovesLabel').textContent = moveNoun(scoped.length);
+    if ($('kpiStatTop')) $('kpiStatTop').textContent = leader && leader.points ? leader.name : '—';
 
     /* ---------- هدف الشهر (اختياري) ---------- */
     const target = Number(state.data.target || 0);

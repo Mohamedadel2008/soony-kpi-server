@@ -1,7 +1,7 @@
 /* =========================================================
    charts.js — رسم واحد بسيط بالـ SVG، من غير أي مكتبات.
-   «تراكمي»: خط درجات لكل عضو.
-   «كل يوم»: عمود لكل يوم.
+   الرسم دايماً خطوط: خط لكل عضو، وخط الفريق الأتخن فوقهم.
+   «تراكمي» بيقيس مجموع النقاط، و«كل يوم» بيقيس نقاط اليوم نفسه.
    الأحدث على الشمال، والأقدم على اليمين، زي اتجاه الصفحة.
    ========================================================= */
 
@@ -66,7 +66,6 @@
     const plotW = W - padLeft - padRight;
     const plotH = H - padTop - padBottom;
     const n = dates.length;
-    const mode = options.mode === 'daily' ? 'daily' : 'cumulative';
     const highlight = options.highlight || null;
     const formatDate = options.formatDate || ((iso) => iso.slice(5).replace('-', '/'));
 
@@ -155,13 +154,16 @@
     const plot = el('g');
     const zeroY = y(0);
 
-    if (mode === 'cumulative') {
+    {
       series.forEach((s) => {
         const dim = highlight && highlight !== s.id;
         const pts = [];
         for (let i = 0; i < n; i += 1) pts.push([x(i), y(s.values[i])]);
         let d = '';
-        if (options.smooth && n > 2) {
+        if (n === 1) {
+          /* يوم واحد: مفيش خط بين نقطتين، فننزل من الصفر للنقطة عشان يبان كخط */
+          d = `M ${pts[0][0].toFixed(2)} ${zeroY.toFixed(2)} L ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`;
+        } else if (options.smooth && n > 2) {
           d = `M ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`;
           for (let i = 0; i < pts.length - 1; i += 1) {
             const p0 = pts[i - 1] || pts[i];
@@ -299,48 +301,6 @@
           );
         }
       }
-    } else {
-      const perDate = n === 1 ? plotW : plotW / (n - 1);
-      const groupW = Math.min(perDate * 0.56, 34);
-      const gap = 2;
-      const barW = Math.max(5, (groupW - gap * (series.length - 1)) / series.length);
-      const showValues = series.length === 1 && n <= 7;
-
-      dates.forEach((_, i) => {
-        const right = x(i) + groupW / 2;
-        series.forEach((s, j) => {
-          const v = s.values[i];
-          const bx = right - (j + 1) * barW - j * gap;
-          if (v) {
-            const top = v >= 0 ? y(v) : zeroY;
-            plot.appendChild(
-              el('rect', {
-                x: bx,
-                y: top,
-                width: barW,
-                height: Math.max(2, Math.abs(y(v) - zeroY)),
-                rx: Math.min(3, barW / 2),
-                fill: s.color,
-                class: reduceMotion ? null : v >= 0 ? 'bar-up' : 'bar-down',
-                style: reduceMotion ? null : `animation-delay:${Math.min(i * 30, 300)}ms`,
-              })
-            );
-          }
-          if (showValues) {
-            plot.appendChild(
-              label((v > 0 ? '+' : '') + nf.format(v), {
-                x: bx + barW / 2,
-                y: v >= 0 ? y(v) - 6 : y(v) + 13,
-                fill: v ? (v > 0 ? '#F7B928' : '#FF5C33') : MUTED,
-                'font-size': '11',
-                'font-weight': '700',
-                'text-anchor': 'middle',
-                direction: 'ltr',
-              })
-            );
-          }
-        });
-      });
     }
 
     svg.appendChild(plot);
