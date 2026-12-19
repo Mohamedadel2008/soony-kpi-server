@@ -51,7 +51,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '200kb' }));
+app.use(express.json({ limit: '1mb' }));
 app.use(auth.attachSession(db));
 
 // لوحة الإدارة مش بتتفتح بالرابط: من غير جلسة مدير مفيش صفحة، تحويل للرئيسية.
@@ -63,6 +63,16 @@ app.get(['/admin', '/admin/*', '/dashboard/admin'], (req, res) => {
 app.use('/api', createApi(db));
 
 // صور الأعضاء: ملفات ثابتة تحت مجلد الرفع، بكاش طويل لأن الاسم بيتغير مع كل صورة.
+// الصور الجديدة متخزنة في قاعدة البيانات، فمش بتضيع مع أي إعادة تشغيل أو تحديث.
+app.get('/uploads/p/:id', (req, res) => {
+  const photo = dbm.getPhoto(db, String(req.params.id));
+  if (!photo) return res.status(404).type('text/plain; charset=utf-8').send('الصورة مش موجودة.');
+  res.setHeader('Content-Type', photo.mime);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+  return res.end(Buffer.from(photo.bytes));
+});
+
 app.use(
   '/uploads',
   express.static(dbm.uploadsDir(), {

@@ -221,7 +221,8 @@ module.exports = function createApi(db) {
     if (!member || !dbm.deleteMember(db, req.params.id)) {
       return res.status(404).json({ error: 'not_found', message: 'العضو مش موجود.' });
     }
-    removePhotoFile(member.photo);
+    clearMemberPhoto(member);
+    dbm.deleteMemberPhotos(db, member.id);
     touch();
     res.json(Object.assign({ ok: true }, snapshot()));
   });
@@ -238,10 +239,25 @@ module.exports = function createApi(db) {
     return null;
   }
 
+  // صور قديمة اتخزنت كملفات على الديسك — بنمسحها لو لسه موجودة.
   function removePhotoFile(photo) {
     if (!photo || !photo.startsWith('/uploads/')) return;
-    const file = path.join(dbm.uploadsDir(), path.basename(photo));
+    const name = path.basename(photo);
+    if (name.startsWith('p/')) return;
+    const file = path.join(dbm.uploadsDir(), name);
     fs.promises.unlink(file).catch(() => {});
+  }
+
+  function photoIdFromUrl(url) {
+    const match = /^\/uploads\/p\/([A-Za-z0-9_-]+)$/.exec(String(url || ''));
+    return match ? match[1] : '';
+  }
+
+  function clearMemberPhoto(member) {
+    const id = photoIdFromUrl(member.photo);
+    if (id) dbm.deletePhoto(db, id);
+    removePhotoFile(member.photo);
+    dbm.setMemberPhoto(db, member.id, '');
   }
 
   // الصورة بتوصل من المتصفح مصغّرة (400px) كـ data URL، والسيرفر بيتأكد من النوع والحجم.
@@ -250,8 +266,7 @@ module.exports = function createApi(db) {
     if (!member) return res.status(404).json({ error: 'not_found', message: 'العضو مش موجود.' });
     const data = req.body && req.body.data;
     if (data === null || data === '') {
-      removePhotoFile(member.photo);
-      dbm.setMemberPhoto(db, member.id, '');
+      clearMemberPhoto(member);
       touch();
       return res.json(Object.assign({ ok: true, photo: '' }, snapshot()));
     }
@@ -262,12 +277,17 @@ module.exports = function createApi(db) {
     if (buf.length > PHOTO_MAX) return bad(res, 'الصورة كبيرة — خليها أقل من 400 كيلو.');
     const ext = sniffImage(buf);
     if (!ext) return bad(res, 'الملف مش صورة صالحة.');
-    const filename = `${member.id}-${Date.now()}.${ext}`;
-    fs.writeFileSync(path.join(dbm.uploadsDir(), filename), buf);
+    // الصورة بتتخزن في قاعدة البيانات نفسها، عشان تفضل موجودة بعد أي إعادة تشغيل.
+    const photoId = `${member.id.replace(/[^A-Za-z0-9_-]/g, '')}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const mime = ext === 'jpg' ? 'image/jpeg' : ext === 'png' ? 'image/png' : 'image/webp';
+    dbm.savePhoto(db, photoId, member.id, mime, buf);
+    const previous = photoIdFromUrl(member.photo);
+    if (previous) dbm.deletePhoto(db, previous);
     removePhotoFile(member.photo);
-    dbm.setMemberPhoto(db, member.id, `/uploads/${filename}`);
+    const url = `/uploads/p/${photoId}`;
+    dbm.setMemberPhoto(db, member.id, url);
     touch();
-    res.json(Object.assign({ ok: true, photo: `/uploads/${filename}` }, snapshot()));
+    res.json(Object.assign({ ok: true, photo: url }, snapshot()));
   });
 
   /* --------------------------- كلمة السر --------------------------- */

@@ -45,7 +45,15 @@
     }
 
     if (!response.ok) {
-      const err = new Error((payload && payload.message) || 'حصل خطأ في السيرفر.');
+      let message = payload && payload.message;
+      if (!message) {
+        if (response.status === 413) message = 'الصورة كبيرة — خليها أقل من 400 كيلو وجرّب تاني.';
+        else if (response.status === 401) message = 'لازم تسجل دخول كمدير.';
+        else if (response.status === 403) message = 'الطلب اترفض. سجّل دخول تاني وجرّب.';
+        else if (response.status >= 500) message = 'السيرفر وقع وهو بيحفظ. جرّب تاني بعد شوية.';
+        else message = `السيرفر رجّع خطأ (${response.status}). جرّب تاني.`;
+      }
+      const err = new Error(message);
       err.status = response.status;
       err.code = payload && payload.error;
       if (response.status === 401 || response.status === 403) csrfToken = null;

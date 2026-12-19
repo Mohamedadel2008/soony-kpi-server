@@ -76,6 +76,16 @@ function initDb() {
   migrateSessions(db);
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS photos (
+      id         TEXT PRIMARY KEY,
+      member_id  TEXT NOT NULL,
+      mime       TEXT NOT NULL,
+      bytes      BLOB NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY,
       csrf       TEXT NOT NULL,
@@ -375,7 +385,38 @@ function clearSampleData(db) {
   tx();
 }
 
+/* ------------------------------------------------------------------ */
+/* صور الأعضاء — متخزنة في قاعدة البيانات نفسها                        */
+/* ------------------------------------------------------------------ */
+
+function savePhoto(db, id, memberId, mime, bytes) {
+  db.prepare('INSERT INTO photos (id, member_id, mime, bytes, created_at) VALUES (?, ?, ?, ?, ?)').run(
+    id,
+    memberId,
+    mime,
+    bytes,
+    new Date().toISOString()
+  );
+}
+
+function getPhoto(db, id) {
+  return db.prepare('SELECT id, member_id, mime, bytes FROM photos WHERE id = ?').get(id) || null;
+}
+
+function deletePhoto(db, id) {
+  if (!id) return;
+  db.prepare('DELETE FROM photos WHERE id = ?').run(id);
+}
+
+function deleteMemberPhotos(db, memberId) {
+  db.prepare('DELETE FROM photos WHERE member_id = ?').run(memberId);
+}
+
 module.exports = {
+  savePhoto,
+  getPhoto,
+  deletePhoto,
+  deleteMemberPhotos,
   getMember,
   setMemberPhoto,
   uploadsDir,

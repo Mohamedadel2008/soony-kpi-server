@@ -1004,7 +1004,13 @@
       closeSheet('profileEditSheet');
       toast('اتحفظ البروفايل');
     } catch (err) {
-      if (handleAuthError(err)) return;
+      if (
+        handleAuthError(err, errEl, () => {
+          if (!$('profileEditSheet').hidden) $('profileForm').requestSubmit();
+        })
+      ) {
+        return;
+      }
       errEl.hidden = false;
       errEl.textContent = err.message;
     }
@@ -1046,16 +1052,26 @@
     afterData();
   }
 
-  function handleAuthError(err) {
-    if (err && (err.status === 401 || err.status === 403)) {
-      state.admin = false;
-      $('loginBtn').hidden = false;
-      $('adminChip').hidden = true;
-      openSheet('loginSheet');
-      setView('team');
-      return true;
+  let pendingRetry = null;
+
+  function handleAuthError(err, errEl, retry) {
+    if (!err || (err.status !== 401 && err.status !== 403)) return false;
+    const message =
+      err.status === 401
+        ? 'الجلسة انتهت. سجّل دخول تاني وهنكمّل الحفظ اللي كنت بتعمله.'
+        : 'الطلب اترفض لأن الجلسة مش سارية. سجّل دخول تاني وجرّب تاني.';
+    state.admin = false;
+    $('loginBtn').hidden = false;
+    $('adminChip').hidden = true;
+    if ($('adminPill')) $('adminPill').hidden = true;
+    if (errEl) {
+      errEl.hidden = false;
+      errEl.textContent = message;
     }
-    return false;
+    pendingRetry = typeof retry === 'function' ? retry : null;
+    if (!errEl) toast(message);
+    openSheet('loginSheet');
+    return true;
   }
 
   async function submitAdd(ev) {
@@ -1230,7 +1246,13 @@
       closeSheet('loginSheet');
       toast('أهلاً بيك');
       renderActivity();
-      setView('admin');
+      const retry = pendingRetry;
+      pendingRetry = null;
+      if (retry) {
+        retry();
+      } else {
+        setView('admin');
+      }
     } catch (err) {
       errBox.textContent = err.message;
       errBox.hidden = false;
