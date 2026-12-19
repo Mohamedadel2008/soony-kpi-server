@@ -9,9 +9,8 @@
  * Environment variables (all optional, see README):
  *   PORT            port to listen on (default 3000)
  *   DATA_DIR        folder for the SQLite database (default ./data)
- *   ADMIN_PASSWORD  first-run admin password (only used when the DB is empty)
- *   TEAM_VIEW_CODE  first-run team read-only code (only used when the DB is empty)
- *   COOKIE_SECURE   set to 1 when the site runs behind HTTPS
+ *   ADMIN_PASSWORD  أول كلمة سر للمدير — بتستخدم مرة واحدة بس وقت إنشاء القاعدة
+ *   COOKIE_SECURE   خليها 1 عشان تفرض كوكي Secure حتى لو الـ proxy مش بيقول HTTPS
  */
 
 const path = require('path');
@@ -33,16 +32,33 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.setHeader(
     'Content-Security-Policy',
     "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
-      "script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'"
+      "script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; " +
+      "frame-ancestors 'self'"
   );
+  if (auth.isSecureRequest(req)) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  if (req.path.startsWith('/api/')) {
+    // بيانات الفريق مش بتتكاش في المتصفح ولا في أي proxy.
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+  }
   next();
 });
 
 app.use(express.json({ limit: '200kb' }));
 app.use(auth.attachSession(db));
+
+// لوحة الإدارة مش بتتفتح بالرابط: من غير جلسة مدير مفيش صفحة، تحويل للرئيسية.
+app.get(['/admin', '/admin/*', '/dashboard/admin'], (req, res) => {
+  if (req.session.role !== 'admin') return res.redirect(302, '/');
+  return res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
 app.use('/api', createApi(db));
 
 const publicDir = path.join(__dirname, 'public');
@@ -68,6 +84,9 @@ app.get('*', (req, res) => {
 app.use((err, req, res, next) => {
   if (err && err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'invalid_json', message: 'صيغة الطلب غير صحيحة.' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'too_large', message: 'الطلب كبير أوي.' });
   }
   console.error('[error]', err && err.message);
   res.status(500).json({ error: 'server_error', message: 'حصل خطأ في السيرفر.' });

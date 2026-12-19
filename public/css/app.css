@@ -838,3 +838,272 @@ input[type='date']::-webkit-calendar-picker-indicator { filter: invert(0.8); cur
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* --------------------- قائمة النقاط وصفحة النشاط --------------------- */
+
+.reason-tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: rgba(255, 138, 31, 0.12);
+  border: 1px solid var(--line);
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.reason-tag.custom { border-style: dashed; color: var(--muted); }
+
+.points-preview {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--line-strong);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.points-preview.pos { color: #f7b928; }
+.points-preview.neg { color: #e8610a; }
+.points-preview.custom { color: var(--muted); font-weight: 600; border-style: dotted; }
+
+.points-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.points-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 138, 31, 0.04);
+}
+.points-label { font-weight: 600; font-size: 14px; }
+.points-value {
+  font-weight: 800;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.points-value.custom { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+.points-note { margin: 14px 0 0; }
+
+.activity-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.activity-item {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255, 138, 31, 0.035);
+}
+.activity-main { min-width: 0; flex: 1 1 auto; }
+.activity-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.activity-name { font-size: 15px; font-weight: 700; }
+.activity-points {
+  font-weight: 800;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+}
+.activity-note { margin-top: 6px; font-size: 13px; color: var(--text-soft); }
+.activity-meta {
+  margin-top: 6px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.avatar.small { width: 32px; height: 32px; font-size: 13px; flex: 0 0 auto; }
+
+@media (max-width: 760px) {
+  .points-row { padding: 10px 12px; }
+  .points-label { font-size: 13px; }
+  .activity-item { padding: 11px 12px; gap: 10px; }
+  .activity-meta { gap: 6px 10px; }
+}
+
+/* =====================================================================
+   طبقة تحسين الواجهة (UI pass)
+   قواعد مأخوذة من مرجع ui-ux-pro-max: مساحات 4/8، هدف لمس 44px،
+   تركيز ظاهر، تباين 4.5:1، حركة واحدة بسيطة، بدون تمرير أفقي.
+   ===================================================================== */
+
+:root {
+  --fs-xs: 11.5px;
+  --fs-sm: 12.5px;
+  --fs-base: 14px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 21px;
+  --fs-2xl: 26px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --tap: 44px;
+}
+
+/* الهيدر: خلفية مصمتة بدل الـ blur — أسرع على موبايلات أندرويد */
+.topbar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(11, 10, 10, 0.98);
+  padding: 10px clamp(14px, 4vw, 32px);
+  gap: 10px 14px;
+}
+
+/* التابات: بتلتف في سطور، مفيش تمرير أفقي */
+.tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.tab {
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  font-size: var(--fs-base);
+}
+.tab.active { font-weight: 700; }
+
+/* أهداف اللمس */
+.btn { min-height: var(--tap); display: inline-flex; align-items: center; justify-content: center; }
+.btn.small { min-height: 40px; }
+.btn.tiny { min-height: 36px; }
+.chip { min-height: 38px; display: inline-flex; align-items: center; }
+select, input[type='text'], input[type='password'], input[type='number'], input[type='date'] { min-height: var(--tap); }
+input[type='color'] { min-height: var(--tap); }
+
+/* تركيز ظاهر على كل عنصر تفاعلي */
+:focus-visible {
+  outline: 2px solid #ff9a2a;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* إيقاع رأسي ثابت */
+.view { gap: var(--space-4); }
+.page { padding-top: var(--space-5); padding-bottom: var(--space-6); }
+
+/* خلفية ثابتة على الموبايل بتسبب تهنيج في التمرير */
+@media (max-width: 760px) {
+  body { background-attachment: scroll; }
+  .view { gap: var(--space-3); }
+  .card { padding: var(--space-4); }
+}
+
+/* ملخص قائمة النقاط */
+.points-card summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  cursor: pointer;
+  list-style: none;
+}
+.points-card summary::-webkit-details-marker { display: none; }
+.points-card summary::after {
+  content: '▾';
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 13px;
+  transition: transform 0.18s ease;
+}
+.points-card[open] summary::after { transform: rotate(180deg); }
+.summary-title { font-size: var(--fs-lg); font-weight: 700; }
+.summary-meta { font-size: var(--fs-sm); color: var(--muted); }
+.summary-hint { font-size: var(--fs-xs); color: var(--muted); }
+.points-card[open] .summary-hint { display: none; }
+.points-card .points-list { margin-top: var(--space-4); }
+
+/* شريط لوني على حركة النشاط: إضافة/خصم */
+.activity-item { border-inline-start-width: 3px; border-inline-start-style: solid; }
+.activity-item.pos { border-inline-start-color: rgba(247, 185, 40, 0.65); }
+.activity-item.neg { border-inline-start-color: rgba(232, 97, 10, 0.7); }
+
+/* جدول الشهور: من غير تمرير أفقي */
+.month-table { min-width: 0; }
+@media (max-width: 560px) {
+  .month-table .rank-cell { display: none; }
+  .month-table th, .month-table td { padding: 9px 8px; font-size: 12.5px; }
+  .stat-value { font-size: 22px; }
+  .tabs { justify-content: center; }
+  .tab { font-size: 13.5px; padding: 8px 11px; }
+}
+
+/* [hidden] لازم يكسب أي display في الكلاسات (أزرار/تابات/شرائح) */
+[hidden] { display: none !important; }
+
+@media (max-width: 560px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+  }
+  .tab {
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    padding: 8px 8px;
+    line-height: 1.35;
+  }
+}
+
+/* هيدر مصمت تمامًا: مفيش شفافية ولا نصوص بتعدي من تحته */
+.topbar { background: #0b0a0a; }
+
+/* لو عدد التابات فردي على الموبايل، الأخير ياخد السطر كله */
+@media (max-width: 560px) {
+  .tabs > .tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+/* جدول الشهور على الموبايل: صفوف رأسية */
+.month-matrix { display: flex; flex-direction: column; gap: 10px; }
+.month-matrix-row {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: rgba(255, 138, 31, 0.03);
+}
+.month-matrix-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.month-matrix-total { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 15px; }
+.month-matrix-cells { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.month-cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.month-cell b { color: var(--text); font-variant-numeric: tabular-nums; font-size: 12.5px; }

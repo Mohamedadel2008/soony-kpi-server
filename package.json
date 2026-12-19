@@ -1,6 +1,6 @@
 {
   "name": "soony-kpi",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "KPI tracker for the Soony social media team",
   "main": "server.js",
@@ -9,7 +9,9 @@
     "dev": "node server.js",
     "set-password": "node scripts/set-password.js"
   },
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "express": "^4.21.2",
     "better-sqlite3": "^11.10.0"

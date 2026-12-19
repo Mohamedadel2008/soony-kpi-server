@@ -3,17 +3,31 @@
 /**
  * طبقة البيانات. كل حاجة بتتكلم مع SQLite موجودة هنا،
  * عشان لو حبينا نغيّر التخزين بعدين منلمسش المسارات.
+ *
+ * كل حركة نقاط بتحمل:
+ *   - العضو (member_id)
+ *   - البند من قائمة النقاط الثابتة (reason_id)
+ *   - النقاط زي ما اتسجلت (points) — للسيرفر بند ثابت، وللمخصص بيدخلها المدير
+ *   - التاريخ (entry_date)
+ *   - السبب/الملاحظة (note)
+ *   - وقت التسجيل (created_at)
  */
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const Database = require('better-sqlite3');
-const { hashPassword } = require('./auth');
+const { hashPassword } = require('./password');
+const { CUSTOM_ID } = require('./reasons');
 
-const DEFAULT_ADMIN_PASSWORD = 'CHANGED_PASSWORD';
+const LEGACY_NOTE = 'حركة مسجّلة قبل تحديث قائمة النقاط';
 
 function nowIso() {
   return new Date().toISOString();
+}
+
+function newId(prefix) {
+  return `${prefix}-${crypto.randomUUID()}`;
 }
 
 function initDb() {
@@ -55,9 +69,15 @@ function initDb() {
 
     CREATE INDEX IF NOT EXISTS idx_entries_date   ON entries(entry_date);
     CREATE INDEX IF NOT EXISTS idx_entries_member ON entries(member_id);
+  `);
 
+  migrateEntries(db);
+  migrateSessions(db);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS sessions (
-      token      TEXT PRIMARY KEY,
+      token_hash TEXT PRIMARY KEY,
+      csrf       TEXT NOT NULL,
       role       TEXT NOT NULL,
       created_at TEXT NOT NULL,
       expires_at TEXT NOT NULL
@@ -69,6 +89,49 @@ function initDb() {
 
   return db;
 }
+
+/* ------------------------------------------------------------------ */
+/* الترقية من النسخة القديمة                                           */
+/* ------------------------------------------------------------------ */
+
+function tableColumns(db, table) {
+  return db
+    .prepare(`PRAGMA table_info(${table})`)
+    .all()
+    .map((column) => column.name);
+}
+
+function migrateEntries(db) {
+  const columns = tableColumns(db, 'entries');
+  if (!columns.includes('reason_id')) {
+    // كل الحركات القديمة كانت من غير بند، فبتتحول لمخصص
+    db.exec(`ALTER TABLE entries ADD COLUMN reason_id TEXT NOT NULL DEFAULT '${CUSTOM_ID}'`);
+    console.log('[db] added entries.reason_id — old entries migrated to custom');
+  }
+  // أي حركة مخصصة من غير سبب مكتوب بتاخد ليبل واضح بدل ما تفضل فاضية
+  const filled = db
+    .prepare("UPDATE entries SET note = ? WHERE reason_id = 'custom' AND trim(note) = ''")
+    .run(LEGACY_NOTE);
+  if (filled.changes) console.log(`[db] labelled ${filled.changes} legacy entries as "${LEGACY_NOTE}"`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_entries_reason ON entries(reason_id)');
+}
+
+function migrateSessions(db) {
+  const exists = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sessions'")
+    .get();
+  if (!exists) return;
+  const columns = tableColumns(db, 'sessions');
+  // النسخة القديمة كانت بتخزن التوكن نفسه من غير csrf؛ الجلسات دي بتتلغي.
+  if (!columns.includes('csrf') || !columns.includes('token_hash')) {
+    db.exec('DROP TABLE sessions');
+    console.log('[db] old session table dropped — everyone signs in once again');
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* الإعدادات                                                           */
+/* ------------------------------------------------------------------ */
 
 function getSetting(db, key) {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
@@ -85,298 +148,48 @@ function setSetting(db, key, value) {
 function seedSettings(db) {
   const insert = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
 
-  // كلمة سر المدير بتتخزن hash بس (scrypt). بتتقري من ADMIN_PASSWORD أول مرة بس.
+  // كلمة سر المدير بتتخزن hash بس (scrypt).
+  // مفيش كلمة سر افتراضية مكتوبة في الكود — لازم تتحدد من ADMIN_PASSWORD أول مرة،
+  // وإلا بيتولّد واحدة عشوائية والسكربت npm run set-password هو اللي بيغيّرها.
   if (!getSetting(db, 'admin_password_hash')) {
-    const initial = process.env.ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD;
+    let initial = process.env.ADMIN_PASSWORD;
+    if (!initial) {
+      initial = crypto.randomBytes(24).toString('base64url');
+      console.warn(
+        '[db] مفيش ADMIN_PASSWORD — اتولدت كلمة سر عشوائية ومش هتتعرض.\n' +
+          '[db] استخدم `npm run set-password` عشان تحدد كلمة سر المدير.'
+      );
+    }
     insert.run('admin_password_hash', hashPassword(initial));
-    console.log('[db] seeded the initial admin password hash');
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* بيانات تجريبية لأول تشغيل فقط                                       */
+/* ------------------------------------------------------------------ */
+
 const SAMPLE_MEMBERS = [
-  {
-    "id": "m-rahma",
-    "name": "رحمة",
-    "color": "#ff8a1f",
-    "active": true,
-    "sample": true
-  },
-  {
-    "id": "m-basant",
-    "name": "بسنت",
-    "color": "#ffd27a",
-    "active": true,
-    "sample": true
-  },
-  {
-    "id": "m-yasmin",
-    "name": "ياسمين",
-    "color": "#f7b928",
-    "active": true,
-    "sample": true
-  },
-  {
-    "id": "m-jana",
-    "name": "جني",
-    "color": "#fff3e0",
-    "active": true,
-    "sample": true
-  }
+  { id: 'm-rahma', name: 'رحمة', color: '#ff8a1f' },
+  { id: 'm-basant', name: 'بسنت', color: '#ffd27a' },
+  { id: 'm-yasmin', name: 'ياسمين', color: '#f7b928' },
+  { id: 'm-jana', name: 'جني', color: '#fff3e0' },
 ];
 
-const SAMPLE_ENTRIES = [
-  {
-    "id": "e-rahma-1",
-    "memberId": "m-rahma",
-    "points": 7,
-    "date": "2026-09-20",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-rahma-2",
-    "memberId": "m-rahma",
-    "points": 11,
-    "date": "2026-10-18",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-rahma-3",
-    "memberId": "m-rahma",
-    "points": 18,
-    "date": "2026-11-20",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-rahma-4",
-    "memberId": "m-rahma",
-    "points": 15,
-    "date": "2026-11-27",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-rahma-5",
-    "memberId": "m-rahma",
-    "points": 22,
-    "date": "2026-12-04",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-rahma-6",
-    "memberId": "m-rahma",
-    "points": 20,
-    "date": "2026-12-11",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-rahma-7",
-    "memberId": "m-rahma",
-    "points": 17,
-    "date": "2026-12-17",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-basant-1",
-    "memberId": "m-basant",
-    "points": 5,
-    "date": "2026-09-20",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-basant-2",
-    "memberId": "m-basant",
-    "points": 9,
-    "date": "2026-10-18",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-basant-3",
-    "memberId": "m-basant",
-    "points": 12,
-    "date": "2026-11-20",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-basant-4",
-    "memberId": "m-basant",
-    "points": 16,
-    "date": "2026-11-27",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-basant-5",
-    "memberId": "m-basant",
-    "points": 14,
-    "date": "2026-12-04",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-basant-6",
-    "memberId": "m-basant",
-    "points": 18,
-    "date": "2026-12-11",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-basant-7",
-    "memberId": "m-basant",
-    "points": 20,
-    "date": "2026-12-17",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-yasmin-1",
-    "memberId": "m-yasmin",
-    "points": 4,
-    "date": "2026-09-20",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-yasmin-2",
-    "memberId": "m-yasmin",
-    "points": 7,
-    "date": "2026-10-18",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-yasmin-3",
-    "memberId": "m-yasmin",
-    "points": 10,
-    "date": "2026-11-20",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-yasmin-4",
-    "memberId": "m-yasmin",
-    "points": 9,
-    "date": "2026-11-27",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-yasmin-5",
-    "memberId": "m-yasmin",
-    "points": 14,
-    "date": "2026-12-04",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-yasmin-6",
-    "memberId": "m-yasmin",
-    "points": 12,
-    "date": "2026-12-11",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-yasmin-7",
-    "memberId": "m-yasmin",
-    "points": 16,
-    "date": "2026-12-17",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-jana-1",
-    "memberId": "m-jana",
-    "points": 3,
-    "date": "2026-09-20",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-jana-2",
-    "memberId": "m-jana",
-    "points": 5,
-    "date": "2026-10-18",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-jana-3",
-    "memberId": "m-jana",
-    "points": 6,
-    "date": "2026-11-20",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-jana-4",
-    "memberId": "m-jana",
-    "points": 11,
-    "date": "2026-11-27",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-jana-5",
-    "memberId": "m-jana",
-    "points": 8,
-    "date": "2026-12-04",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-jana-6",
-    "memberId": "m-jana",
-    "points": 13,
-    "date": "2026-12-11",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  },
-  {
-    "id": "e-jana-7",
-    "memberId": "m-jana",
-    "points": 15,
-    "date": "2026-12-17",
-    "note": "بيانات تجريبية",
-    "sample": true,
-    "createdAt": "2026-12-18T09:00:00.000Z"
-  }
+const SAMPLE_POINTS = {
+  'm-rahma': [7, 11, 18, 15, 22, 20, 17],
+  'm-basant': [5, 9, 12, 16, 14, 18, 20],
+  'm-yasmin': [4, 7, 10, 9, 14, 12, 16],
+  'm-jana': [3, 5, 6, 11, 8, 13, 15],
+};
+
+const SAMPLE_DATES = [
+  '2026-09-20',
+  '2026-10-18',
+  '2026-11-20',
+  '2026-11-27',
+  '2026-12-04',
+  '2026-12-11',
+  '2026-12-17',
 ];
 
 function seedSampleData(db) {
@@ -387,8 +200,8 @@ function seedSampleData(db) {
     'INSERT INTO members (id, name, color, active, is_sample, created_at) VALUES (?, ?, ?, 1, 1, ?)'
   );
   const insertEntry = db.prepare(
-    'INSERT INTO entries (id, member_id, points, entry_date, note, is_sample, created_at, updated_at) ' +
-      'VALUES (?, ?, ?, ?, ?, 1, ?, ?)'
+    'INSERT INTO entries (id, member_id, reason_id, points, entry_date, note, is_sample, created_at, updated_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)'
   );
 
   const tx = db.transaction(() => {
@@ -396,35 +209,116 @@ function seedSampleData(db) {
     for (const member of SAMPLE_MEMBERS) {
       insertMember.run(member.id, member.name, member.color, ts);
     }
-    for (const entry of SAMPLE_ENTRIES) {
-      insertEntry.run(entry.id, entry.memberId, entry.points, entry.date, entry.note || '', entry.createdAt || ts, ts);
+    for (const member of SAMPLE_MEMBERS) {
+      (SAMPLE_POINTS[member.id] || []).forEach((points, index) => {
+        insertEntry.run(
+          `e-${member.id}-${index + 1}`,
+          member.id,
+          CUSTOM_ID,
+          points,
+          SAMPLE_DATES[index],
+          'بيانات تجريبية',
+          ts,
+          ts
+        );
+      });
     }
   });
   tx();
   console.log('[db] seeded sample members and entries (safe to clear from the admin page)');
 }
 
-/** استبدال كل الأعضاء والحركات مرة واحدة في transaction. */
-function replaceData(db, members, entries) {
-  const tx = db.transaction(() => {
-    db.prepare('DELETE FROM entries').run();
-    db.prepare('DELETE FROM members').run();
-    const ts = nowIso();
-    const insertMember = db.prepare(
-      'INSERT INTO members (id, name, color, active, is_sample, created_at) VALUES (?, ?, ?, ?, ?, ?)'
-    );
-    const insertEntry = db.prepare(
-      'INSERT INTO entries (id, member_id, points, entry_date, note, is_sample, created_at, updated_at) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    );
-    for (const m of members) {
-      insertMember.run(m.id, m.name, m.color, m.active ? 1 : 0, m.is_sample ? 1 : 0, ts);
-    }
-    for (const e of entries) {
-      insertEntry.run(e.id, e.memberId, e.points, e.date, e.note || '', e.is_sample ? 1 : 0, ts, ts);
-    }
-  });
-  tx();
+/* ------------------------------------------------------------------ */
+/* الأعضاء                                                             */
+/* ------------------------------------------------------------------ */
+
+function listMembers(db) {
+  return db
+    .prepare('SELECT id, name, color, active, is_sample FROM members ORDER BY active DESC, id ASC')
+    .all();
+}
+
+function memberExists(db, id) {
+  return !!db.prepare('SELECT 1 FROM members WHERE id = ?').get(id);
+}
+
+function createMember(db, { name, color }) {
+  const id = newId('m');
+  db.prepare(
+    'INSERT INTO members (id, name, color, active, is_sample, created_at) VALUES (?, ?, ?, 1, 0, ?)'
+  ).run(id, name, color, nowIso());
+  return id;
+}
+
+function updateMember(db, id, { name, color, active }) {
+  const current = db.prepare('SELECT id, name, color, active FROM members WHERE id = ?').get(id);
+  if (!current) return false;
+  db.prepare('UPDATE members SET name = ?, color = ?, active = ? WHERE id = ?').run(
+    name === undefined ? current.name : name,
+    color === undefined ? current.color : color,
+    active === undefined ? current.active : active ? 1 : 0,
+    id
+  );
+  return true;
+}
+
+function deleteMember(db, id) {
+  const result = db.prepare('DELETE FROM members WHERE id = ?').run(id);
+  return result.changes > 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* الحركات                                                             */
+/* ------------------------------------------------------------------ */
+
+function listEntries(db) {
+  return db
+    .prepare(
+      'SELECT id, member_id, reason_id, points, entry_date, note, is_sample, created_at, updated_at ' +
+        'FROM entries ORDER BY entry_date ASC, created_at ASC, id ASC'
+    )
+    .all();
+}
+
+function getEntry(db, id) {
+  return db
+    .prepare(
+      'SELECT id, member_id, reason_id, points, entry_date, note, is_sample, created_at, updated_at ' +
+        'FROM entries WHERE id = ?'
+    )
+    .get(id);
+}
+
+function createEntry(db, { memberId, reasonId, points, date, note }) {
+  const id = newId('e');
+  const ts = nowIso();
+  db.prepare(
+    'INSERT INTO entries (id, member_id, reason_id, points, entry_date, note, is_sample, created_at, updated_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
+  ).run(id, memberId, reasonId, points, date, note || '', ts, ts);
+  return id;
+}
+
+function updateEntry(db, id, { memberId, reasonId, points, date, note }) {
+  const current = getEntry(db, id);
+  if (!current) return false;
+  db.prepare(
+    'UPDATE entries SET member_id = ?, reason_id = ?, points = ?, entry_date = ?, note = ?, updated_at = ? ' +
+      'WHERE id = ?'
+  ).run(
+    memberId === undefined ? current.member_id : memberId,
+    reasonId === undefined ? current.reason_id : reasonId,
+    points === undefined ? current.points : points,
+    date === undefined ? current.entry_date : date,
+    note === undefined ? current.note : note,
+    nowIso(),
+    id
+  );
+  return true;
+}
+
+function deleteEntry(db, id) {
+  return db.prepare('DELETE FROM entries WHERE id = ?').run(id).changes > 0;
 }
 
 function clearSampleData(db) {
@@ -446,7 +340,16 @@ module.exports = {
   initDb,
   getSetting,
   setSetting,
-  replaceData,
+  listMembers,
+  memberExists,
+  createMember,
+  updateMember,
+  deleteMember,
+  listEntries,
+  getEntry,
+  createEntry,
+  updateEntry,
+  deleteEntry,
   clearSampleData,
-  DEFAULT_ADMIN_PASSWORD,
+  LEGACY_NOTE,
 };

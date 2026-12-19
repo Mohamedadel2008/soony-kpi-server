@@ -2,21 +2,20 @@
 'use strict';
 
 /**
- * Change the admin password (or the team view code) from the command line.
+ * تغيير كلمة سر المدير من الـ terminal.
  *
- *   node scripts/set-password.js                  → asks for the new password
- *   node scripts/set-password.js "NewPass!2027"   → sets it directly
- *   node scripts/set-password.js --team "code"    → changes the team view code
+ *   node scripts/set-password.js                  → بيسألك على كلمة السر الجديدة
+ *   node scripts/set-password.js "NewPass!2027"   → بيحددها على طول
  *
- * Only a scrypt hash is written to the database; the password itself is never
- * stored or printed.
+ * بيتخزن hash بس (scrypt). كلمة السر نفسها مش بتتخزن ولا بتتطبع.
+ * أي جلسة مدير مفتوحة بتتلغي بعد التغيير.
  */
 
 const path = require('path');
 const fs = require('fs');
 const readline = require('readline');
 const Database = require('better-sqlite3');
-const { hashPassword } = require('../src/auth');
+const { hashPassword } = require('../src/password');
 
 function ask(question, hidden) {
   return new Promise((resolve) => {
@@ -38,8 +37,6 @@ function ask(question, hidden) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const isTeam = args.includes('--team');
-  const valueArgs = args.filter((arg) => arg !== '--team');
   const dataDir = process.env.DATA_DIR
     ? path.resolve(process.env.DATA_DIR)
     : path.join(__dirname, '..', 'data');
@@ -52,11 +49,10 @@ async function main() {
   }
 
   const db = new Database(dbFile);
-  const key = isTeam ? 'team_code_hash' : 'admin_password_hash';
 
-  let secret = valueArgs[0];
+  let secret = args[0];
   if (!secret) {
-    secret = await ask(isTeam ? 'رمز الفريق الجديد: ' : 'كلمة السر الجديدة: ', true);
+    secret = await ask('كلمة السر الجديدة: ', true);
     const again = await ask('أعد كتابته للتأكيد: ', true);
     if (secret !== again) {
       console.error('الكتابتين مش متطابقتين. مفيش تغيير.');
@@ -64,26 +60,20 @@ async function main() {
     }
   }
 
-  if (!isTeam && String(secret).length < 8) {
+  if (String(secret).length < 8) {
     console.error('كلمة السر لازم 8 حروف على الأقل. مفيش تغيير.');
-    process.exit(1);
-  }
-  if (isTeam && String(secret).trim().length < 4) {
-    console.error('رمز الفريق لازم 4 حروف على الأقل. مفيش تغيير.');
     process.exit(1);
   }
 
   db.prepare(
     'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-  ).run(key, hashPassword(String(secret).trim()));
+  ).run('admin_password_hash', hashPassword(String(secret)));
 
-  if (!isTeam) {
-    // Any open admin session stops working after a password change.
-    db.prepare("DELETE FROM sessions WHERE role = 'admin'").run();
-  }
+  // أي جلسة مفتوحة بتتلغي.
+  db.prepare('DELETE FROM sessions').run();
   db.close();
 
-  console.log(isTeam ? 'تم تحديث رمز الفريق.' : 'تم تغيير كلمة سر المدير. أي جلسة مدير مفتوحة اتقفلت.');
+  console.log('تم تغيير كلمة سر المدير. أي جلسة مفتوحة اتقفلت.');
 }
 
 main().catch((err) => {

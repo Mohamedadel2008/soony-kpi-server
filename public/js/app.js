@@ -1,6 +1,6 @@
 /* =========================================================
-   app.js — منطق الموقع: تحميل البيانات من المخزن، العرض،
-   والتعديل (للمدير) عن طريق commits على data/kpi.json.
+   app.js — منطق الموقع: تحميل البيانات من السيرفر، العرض،
+   والتعديل (للمدير) عن طريق API محمي بجلسة على السيرفر.
    ========================================================= */
 
 (function () {
@@ -16,6 +16,7 @@
     selectedMember: null,
     selectedMonthly: null,
     kpiMode: 'cumulative',
+    activityFilter: 'all',
     busy: false,
     error: null,
   };
@@ -32,6 +33,12 @@
   });
   const monthFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' });
   const monthFmtShort = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long' });
+  const stampFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
   const num = new Intl.NumberFormat('en-US');
 
   const parseDate = (iso) => new Date(`${iso}T00:00:00`);
@@ -39,21 +46,16 @@
   const fmtDateFull = (iso) => (iso ? dateFmtFull.format(parseDate(iso)) : '—');
   const fmtMonth = (key) => (key ? monthFmt.format(parseDate(`${key}-01`)) : '—');
   const fmtMonthShort = (key) => (key ? monthFmtShort.format(parseDate(`${key}-01`)) : '—');
+  const fmtStamp = (value) => {
+    if (!value) return '—';
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? '—' : stampFmt.format(d);
+  };
 
   function todayIso() {
     const now = new Date();
     const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
     return local.toISOString().slice(0, 10);
-  }
-
-  function uid(prefix) {
-    let id;
-    try {
-      id = crypto.randomUUID();
-    } catch (e) {
-      id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    }
-    return `${prefix}-${id}`;
   }
 
   function escapeHtml(value) {
@@ -64,6 +66,8 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
   }
+
+  const signed = (points) => `${points > 0 ? '+' : ''}${num.format(points)}`;
 
   const isNarrow = () => window.matchMedia('(max-width: 560px)').matches;
   function fmtDateCompact(iso) {
@@ -87,6 +91,15 @@
 
   /* ------------------------------- data -------------------------------- */
 
+  function reasons() {
+    return (state.data && state.data.reasons) || [];
+  }
+
+  function reasonOf(entry) {
+    const found = reasons().find((r) => r.id === entry.reasonId);
+    return found || { id: 'custom', label: 'مخصص', points: null, custom: true };
+  }
+
   async function loadData() {
     const parsed = await API.load();
     if (!parsed || !Array.isArray(parsed.members) || !Array.isArray(parsed.entries)) {
@@ -96,21 +109,28 @@
     state.error = null;
   }
 
-  /** تعديل نسخة من البيانات وحفظها على السيرفر. */
-  async function commit(mutator, message) {
-    if (!state.admin) throw new Error('مش مسجل دخول كمدير.');
-    if (state.busy) throw new Error('فيه عملية حفظ شغالة، استنى ثانية.');
-
+  /** تنفيذ أي تعديل: السيرفر بيرجّع صورة جديدة من البيانات، وبنرسم على طول. */
+  async function run(action, successMessage) {
+    if (state.busy) {
+      toast('فيه عملية حفظ شغالة، استنى ثانية.', 'error');
+      return false;
+    }
     state.busy = true;
     try {
-      const data = JSON.parse(JSON.stringify(state.data));
-      mutator(data);
-      data.updatedAt = new Date().toISOString();
-      data.version = data.version || 1;
-      await API.save(data);
-      state.data = data;
-      renderAll();
-      return data;
+      const snapshot = await action();
+      if (snapshot && Array.isArray(snapshot.entries)) {
+        state.data = snapshot;
+        renderAll();
+      }
+      if (successMessage) toast(successMessage, 'ok');
+      return true;
+    } catch (err) {
+      toast(err.message || 'حصل خطأ أثناء الحفظ.', 'error');
+      if (err.status === 401 || err.status === 403) {
+        state.admin = null;
+        renderAll();
+      }
+      return false;
     } finally {
       state.busy = false;
     }
@@ -188,6 +208,17 @@
     return { dates, totals, counts, lastDates, series, months, ranking };
   }
 
+  /** الحركات بالترتيب: الأحدث تسجيلاً الأول. */
+  function sortedByNewest(entries) {
+    return entries.slice().sort((a, b) => {
+      const ka = a.createdAt || a.date;
+      const kb = b.createdAt || b.date;
+      if (ka !== kb) return ka < kb ? 1 : -1;
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return String(b.id).localeCompare(String(a.id));
+    });
+  }
+
   /* ------------------------------- render ------------------------------ */
 
   function renderAll() {
@@ -200,6 +231,8 @@
     renderDashboard(model);
     renderKpi(model);
     renderMonthly(model);
+    renderActivity();
+    renderPoints();
     renderAdmin(model);
     showView(state.view);
   }
@@ -215,17 +248,17 @@
     $('tabAdmin').hidden = !isAdmin || !ADMIN_ON;
 
     const data = state.data || { members: [], entries: [] };
-    const hasSample =
-      data.members.some((m) => m.sample) || data.entries.some((e) => e.sample);
+    const hasSample = data.members.some((m) => m.sample) || data.entries.some((e) => e.sample);
     $('sampleBanner').hidden = !hasSample;
     $('bannerClearBtn').hidden = !isAdmin;
 
     $('errorBanner').hidden = !state.error;
     if (state.error) $('errorText').textContent = state.error;
 
-    $('footerNote').textContent = state.data && state.data.updatedAt
-      ? `آخر تحديث للبيانات: ${fmtDateFull(String(state.data.updatedAt).slice(0, 10))}`
-      : '—';
+    $('footerNote').textContent =
+      state.data && state.data.updatedAt
+        ? `آخر تحديث للبيانات: ${fmtDateFull(String(state.data.updatedAt).slice(0, 10))}`
+        : '—';
   }
 
   function renderDashboard(model) {
@@ -346,45 +379,75 @@
       chartHost.innerHTML = '';
     }
 
-    const body = $('logBody');
-    body.innerHTML = '';
-    const rows = state.data.entries.slice().sort((a, b) => {
-      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-      return String(b.id).localeCompare(String(a.id));
-    });
+  }
+
+  /* ------------------------------ activity ----------------------------- */
+
+  function renderActivity() {
+    const list = $('activityList');
+    list.innerHTML = '';
+
     const memberById = new Map(state.data.members.map((m) => [m.id, m]));
-    const canEdit = !!state.admin;
-    $('logActionsHead').hidden = !canEdit;
+    let rows = sortedByNewest(state.data.entries);
+    if (state.activityFilter === 'add') rows = rows.filter((e) => e.points > 0);
+    if (state.activityFilter === 'deduct') rows = rows.filter((e) => e.points < 0);
+
+    document.querySelectorAll('#activityFilter .chip').forEach((chip) => {
+      chip.classList.toggle('active', chip.dataset.filter === state.activityFilter);
+    });
+
+    $('activityCount').textContent = `${num.format(rows.length)} حركة`;
+    $('activityEmpty').hidden = rows.length > 0;
 
     rows.forEach((entry) => {
       const member = memberById.get(entry.memberId);
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td class="date">${escapeHtml(fmtDateCompact(entry.date))}</td>
-        <td>
-          <span class="member-cell">
-            <span class="dot" style="background:${member ? member.color : '#888'}"></span>
-            ${escapeHtml(member ? member.name : 'عضو محذوف')}
+      const reason = reasonOf(entry);
+      const li = document.createElement('li');
+      li.className = `activity-item ${entry.points < 0 ? 'neg' : 'pos'}`;
+      const why = entry.note
+        ? `<div class="activity-note">${escapeHtml(entry.note)}</div>`
+        : '<div class="activity-note muted">من غير سبب مكتوب</div>';
+      li.innerHTML = `
+        <span class="avatar small" style="background:${member ? member.color : '#888'}">${escapeHtml(
+          member ? member.name.trim().slice(0, 1) : '؟'
+        )}</span>
+        <div class="activity-main">
+          <div class="activity-top">
+            <strong class="activity-name">${escapeHtml(member ? member.name : 'عضو محذوف')}</strong>
+            <span class="reason-tag${reason.custom ? ' custom' : ''}">${escapeHtml(reason.label)}</span>
+            <span class="activity-points ${entry.points < 0 ? 'neg' : 'pos'}" dir="ltr">${signed(entry.points)}</span>
+          </div>
+          ${why}
+          <div class="activity-meta">
+            <span>تاريخ الحركة: ${escapeHtml(fmtDateFull(entry.date))}</span>
+            <span>اتسجلت: ${escapeHtml(fmtStamp(entry.createdAt))}</span>
             ${entry.sample ? '<span class="sample-tag">تجريبي</span>' : ''}
-          </span>
-        </td>
-        <td class="num ${entry.points < 0 ? 'neg' : 'pos'}" dir="ltr">${entry.points > 0 ? '+' : ''}${num.format(entry.points)}</td>
-        <td class="muted note-cell">${escapeHtml(entry.note || '—')}</td>
-        ${canEdit ? `<td><button type="button" class="btn ghost tiny" data-edit="${escapeHtml(entry.id)}">تعديل</button></td>` : ''}`;
-      body.appendChild(tr);
-    });
-
-    $('logEmpty').hidden = rows.length > 0;
-    $('logCount').textContent = rows.length ? `${num.format(rows.length)} حركة` : '';
-    $('logTable').hidden = rows.length === 0;
-
-    body.querySelectorAll('[data-edit]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const entry = state.data.entries.find((e) => e.id === btn.dataset.edit);
-        if (entry) openEntryDialog(entry);
-      });
+          </div>
+        </div>`;
+      list.appendChild(li);
     });
   }
+
+  /* ------------------------------- points ------------------------------ */
+
+  function renderPoints() {
+    const list = $('pointsList');
+    list.innerHTML = '';
+    const items = reasons();
+    $('pointsCount').textContent = items.length ? `${num.format(items.length)} بند` : '';
+
+    items.forEach((reason) => {
+      const li = document.createElement('li');
+      li.className = 'points-row';
+      const value = reason.custom
+        ? '<span class="points-value custom">المدير بيحددها</span>'
+        : `<span class="points-value ${reason.points < 0 ? 'neg' : 'pos'}" dir="ltr">${signed(reason.points)}</span>`;
+      li.innerHTML = `<span class="points-label">${escapeHtml(reason.label)}</span>${value}`;
+      list.appendChild(li);
+    });
+  }
+
+  /* ------------------------------ monthly ------------------------------ */
 
   function renderMonthly(model) {
     const chartHost = $('monthlyChart');
@@ -398,7 +461,6 @@
     const legend = $('monthlyLegend');
     legend.innerHTML = '';
     if (months.length) {
-      // كل عضو بخطه الشهري على نفس المساحة (نفس فكرة صفحة المؤشرات)
       const monthlySeries = state.data.members
         .filter((m) => m.active !== false)
         .map((m) => ({
@@ -493,21 +555,48 @@
       detail.innerHTML = '<p class="empty">اختار شهر لعرض تقييمه.</p>';
     }
 
-    const head = $('monthTableHead');
-    const bodyEl = $('monthTableBody');
-    head.innerHTML = '';
-    bodyEl.innerHTML = '';
+    const matrix = $('monthMatrix');
+    matrix.innerHTML = '';
     $('monthTableEmpty').hidden = months.length > 0;
-    $('monthTable').hidden = months.length === 0;
     if (!months.length) return;
 
-    const headRow = document.createElement('tr');
-    headRow.innerHTML =
-      '<th>العضو</th>' +
-      months.map((m) => `<th>${escapeHtml(fmtMonthShort(m.key))}</th>`).join('') +
-      '<th>الإجمالي</th><th>الترتيب</th>';
-    head.appendChild(headRow);
+    if (isNarrow()) {
+      // موبايل: قائمة رأسية بدل جدول عريض — مفيش تمرير أفقي
+      const list = document.createElement('div');
+      list.className = 'month-matrix';
+      model.ranking.forEach((row, index) => {
+        const node = document.createElement('div');
+        node.className = 'month-matrix-row';
+        node.innerHTML = `
+          <div class="month-matrix-head">
+            <span class="member-cell"><span class="dot" style="background:${row.member.color}"></span>${escapeHtml(row.member.name)}</span>
+            <span class="month-matrix-total">${num.format(row.total)}</span>
+          </div>
+          <div class="month-matrix-cells">
+            ${months
+              .map(
+                (month) =>
+                  `<span class="month-cell"><span>${escapeHtml(fmtMonthShort(month.key))}</span><b>${num.format(
+                    month.perMember.get(row.member.id) || 0
+                  )}</b></span>`
+              )
+              .join('')}
+          </div>`;
+        list.appendChild(node);
+      });
+      matrix.appendChild(list);
+      return;
+    }
 
+    const wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    const table = document.createElement('table');
+    table.className = 'table month-table';
+    table.innerHTML =
+      '<thead><tr><th>العضو</th>' +
+      months.map((m) => `<th>${escapeHtml(fmtMonthShort(m.key))}</th>`).join('') +
+      '<th>الإجمالي</th><th class="rank-cell">الترتيب</th></tr></thead>';
+    const tbody = document.createElement('tbody');
     model.ranking.forEach((row, index) => {
       const tr = document.createElement('tr');
       const cells = months
@@ -517,19 +606,48 @@
         <td><span class="member-cell"><span class="dot" style="background:${row.member.color}"></span>${escapeHtml(row.member.name)}</span></td>
         ${cells}
         <td class="num">${num.format(row.total)}</td>
-        <td class="num">#${index + 1}</td>`;
-      bodyEl.appendChild(tr);
+        <td class="num rank-cell">#${index + 1}</td>`;
+      tbody.appendChild(tr);
     });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    matrix.appendChild(wrap);
+  }
+
+  /* ------------------------------- admin ------------------------------- */
+
+  function fillReasonSelect(select) {
+    if (!select) return;
+    const previous = select.value;
+    select.innerHTML = '';
+    reasons().forEach((reason) => {
+      const option = document.createElement('option');
+      option.value = reason.id;
+      option.textContent = reason.custom
+        ? `${reason.label} (المدير يحدد النقاط)`
+        : `${reason.label} (${signed(reason.points)})`;
+      select.appendChild(option);
+    });
+    if (previous && Array.from(select.options).some((o) => o.value === previous)) {
+      select.value = previous;
+    }
+  }
+
+  function syncReasonUI(reasonSelect, pointsField, pointsInput, preview, noteInput, noteLabel) {
+    const reason = reasons().find((r) => r.id === reasonSelect.value);
+    const custom = !reason || reason.custom;
+    pointsField.hidden = !custom;
+    if (!custom) pointsInput.value = String(reason.points);
+    preview.textContent = custom
+      ? 'بند مخصص: اكتب النقاط بنفسك، والسبب إجباري'
+      : `${signed(reason.points)} نقطة من قائمة النقاط`;
+    preview.className = `points-preview ${custom ? 'custom' : reason.points < 0 ? 'neg' : 'pos'}`;
+    noteLabel.textContent = custom ? 'السبب (إجباري)' : 'ملاحظة (اختياري)';
+    noteInput.placeholder = custom ? 'اكتب سبب النقاط دي' : 'مثال: 3 ريلز + تفاعل';
   }
 
   function renderAdmin(model) {
     if (!state.admin) return;
-
-    $('adminRepoChip').textContent = S.isLocal
-      ? 'سيرفر تجريبي محلي'
-      : S.owner && S.repo
-        ? `${S.owner}/${S.repo}`
-        : 'إعدادات المخزن ناقصة';
 
     [['entryMember'], ['editMember']].forEach(([id]) => {
       const select = $(id);
@@ -544,6 +662,11 @@
       if (previous && state.data.members.some((m) => m.id === previous)) select.value = previous;
     });
 
+    fillReasonSelect($('entryReason'));
+    fillReasonSelect($('editReason'));
+    if (!editingEntryId) {
+      syncReasonUI($('entryReason'), $('entryPointsField'), $('entryPoints'), $('entryPreview'), $('entryNote'), $('entryNoteLabel'));
+    }
     if (!$('entryDate').value) $('entryDate').value = todayIso();
 
     const list = $('memberAdminList');
@@ -560,39 +683,31 @@
 
       li.querySelector('[data-action="rename"]').addEventListener('click', () => startMemberEdit(li, member));
       li.querySelector('[data-action="toggle"]').addEventListener('click', () => {
-        run(() =>
-          commit((data) => {
-            const target = data.members.find((m) => m.id === member.id);
-            if (target) target.active = target.active === false;
-          }, `${member.active === false ? 'تفعيل' : 'إيقاف'} العضو ${member.name}`)
-        , 'تم تحديث العضو');
+        run(
+          () => API.updateMember(member.id, { active: member.active === false }),
+          member.active === false ? 'تم تفعيل العضو' : 'تم إيقاف العضو'
+        );
       });
       li.querySelector('[data-action="delete"]').addEventListener('click', () => {
         if (!window.confirm(`حذف ${member.name} وكل نقاطه؟ الإجراء مش هينفع يترجع.`)) return;
-        run(() =>
-          commit((data) => {
-            data.members = data.members.filter((m) => m.id !== member.id);
-            data.entries = data.entries.filter((e) => e.memberId !== member.id);
-          }, `حذف العضو ${member.name}`)
-        , 'تم حذف العضو');
+        run(() => API.deleteMember(member.id), 'تم حذف العضو');
       });
       list.appendChild(li);
     });
 
     const body = $('adminLogBody');
     body.innerHTML = '';
-    const rows = state.data.entries.slice().sort((a, b) => {
-      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-      return String(b.id).localeCompare(String(a.id));
-    });
+    const rows = sortedByNewest(state.data.entries);
     const memberById = new Map(state.data.members.map((m) => [m.id, m]));
     rows.forEach((entry) => {
       const member = memberById.get(entry.memberId);
+      const reason = reasonOf(entry);
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td class="date">${escapeHtml(fmtDateCompact(entry.date))}</td>
         <td><span class="member-cell"><span class="dot" style="background:${member ? member.color : '#888'}"></span>${escapeHtml(member ? member.name : '—')}</span></td>
-        <td class="num ${entry.points < 0 ? 'neg' : 'pos'}" dir="ltr">${num.format(entry.points)}</td>
+        <td><span class="reason-tag${reason.custom ? ' custom' : ''}">${escapeHtml(reason.label)}</span></td>
+        <td class="num ${entry.points < 0 ? 'neg' : 'pos'}" dir="ltr">${signed(entry.points)}</td>
         <td class="muted note-cell">${escapeHtml(entry.note || '—')}</td>
         <td><button type="button" class="btn ghost tiny" data-edit="${escapeHtml(entry.id)}">تعديل</button></td>`;
       body.appendChild(tr);
@@ -624,15 +739,7 @@
         toast('اسم العضو مطلوب', 'error');
         return;
       }
-      run(() =>
-        commit((data) => {
-          const target = data.members.find((m) => m.id === member.id);
-          if (target) {
-            target.name = name;
-            target.color = colorInput.value;
-          }
-        }, `تعديل بيانات العضو ${name}`)
-      , 'تم تعديل العضو');
+      run(() => API.updateMember(member.id, { name, color: colorInput.value }), 'تم تعديل العضو');
     };
 
     li.querySelector('[data-field="save"]').addEventListener('click', save);
@@ -645,27 +752,14 @@
     });
   }
 
-  /** تنفيذ عملية حفظ مع رسائل واضحة. */
-  async function run(action, successMessage) {
-    try {
-      await action();
-      if (successMessage) toast(successMessage, 'ok');
-    } catch (err) {
-      toast(err.message || 'حصل خطأ أثناء الحفظ.', 'error');
-      if (err.status === 401) {
-        state.admin = null;
-        API.logout().catch(() => {});
-        renderChrome();
-      }
-    }
-  }
-
   /* -------------------------------- views ------------------------------ */
 
-  const VIEWS = ['dashboard', 'kpi', 'monthly', 'admin'];
+  const VIEWS = ['dashboard', 'kpi', 'activity', 'admin'];
+  const VIEW_ALIASES = { monthly: 'kpi', points: 'activity' };
   const ADMIN_ON = !(window.SITE_CONFIG && window.SITE_CONFIG.adminEnabled === false);
 
   function showView(name) {
+    if (VIEW_ALIASES[name]) name = VIEW_ALIASES[name];
     if (!VIEWS.includes(name)) name = 'dashboard';
     if (name === 'admin' && (!state.admin || !ADMIN_ON)) name = 'dashboard';
     state.view = name;
@@ -680,14 +774,28 @@
       $(`view-${view}`).hidden = locked || view !== name;
     });
     document.querySelectorAll('.tab').forEach((tab) => {
-      tab.classList.toggle('active', tab.dataset.view === name);
+      const active = tab.dataset.view === name;
+      tab.classList.toggle('active', active);
+      if (active && tab.scrollIntoView) {
+        try {
+          tab.scrollIntoView({ block: 'nearest', inline: 'center' });
+        } catch (e) {
+          /* متصفحات قديمة */
+        }
+      }
     });
     $('bannerAdminBtn').hidden = !state.admin || name === 'admin';
 
     if (!locked) {
       const model = buildModel();
-      if (name === 'kpi') renderKpi(model);
-      if (name === 'monthly') renderMonthly(model);
+      if (name === 'kpi') {
+        renderKpi(model);
+        renderMonthly(model);
+      }
+      if (name === 'activity') {
+        renderActivity();
+        renderPoints();
+      }
     }
     if (window.location.hash.slice(1) !== name) {
       history.replaceState(null, '', `#${name}`);
@@ -713,9 +821,12 @@
     editingEntryId = entry.id;
     $('editEntryId').value = entry.id;
     $('editMember').value = entry.memberId;
+    fillReasonSelect($('editReason'));
+    $('editReason').value = entry.reasonId;
     $('editPoints').value = String(entry.points);
     $('editDate').value = entry.date;
     $('editNote').value = entry.note || '';
+    syncReasonUI($('editReason'), $('editPointsField'), $('editPoints'), $('editPreview'), $('editNote'), $('editNoteLabel'));
     $('entryOverlay').hidden = false;
   }
 
@@ -750,10 +861,14 @@
       }
     });
 
-    const doLogout = () => {
+    const doLogout = async () => {
       state.admin = null;
-      API.logout().catch(() => {});
-      renderAll();
+      try {
+        await API.logout();
+      } catch (e) {
+        /* الجلسة غالباً خلصت أصلاً */
+      }
+      await boot();
       toast('تم تسجيل الخروج', 'ok');
     };
     $('logoutBtn').addEventListener('click', doLogout);
@@ -789,6 +904,7 @@
         await API.login($('adminPassword').value);
         state.admin = { at: Date.now() };
         closeLogin();
+        await loadData();
         renderAll();
         toast('أهلاً يا مدير', 'ok');
       } catch (err) {
@@ -799,81 +915,70 @@
       }
     });
 
+    $('entryReason').addEventListener('change', () => {
+      syncReasonUI($('entryReason'), $('entryPointsField'), $('entryPoints'), $('entryPreview'), $('entryNote'), $('entryNoteLabel'));
+    });
+    $('editReason').addEventListener('change', () => {
+      syncReasonUI($('editReason'), $('editPointsField'), $('editPoints'), $('editPreview'), $('editNote'), $('editNoteLabel'));
+    });
+
     $('addEntryForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const memberId = $('entryMember').value;
-      const points = Number($('entryPoints').value);
+      const reasonId = $('entryReason').value;
+      const reason = reasons().find((r) => r.id === reasonId);
+      const custom = !reason || reason.custom;
       const date = $('entryDate').value;
       const note = $('entryNote').value.trim();
+      const points = custom ? Number($('entryPoints').value) : reason.points;
 
       if (!memberId) return toast('اختار عضو', 'error');
-      if (!Number.isInteger(points) || points < -1000 || points > 1000) {
-        return toast('النقاط لازم رقم صحيح بين -1000 و 1000', 'error');
-      }
       if (!date) return toast('اختار التاريخ', 'error');
+      if (custom && !Number.isInteger(points)) return toast('اكتب عدد نقاط صحيح', 'error');
+      if (custom && !note) return toast('البند المخصص لازم يتكتب فيه السبب', 'error');
 
-      const member = state.data.members.find((m) => m.id === memberId);
-      await run(
-        () =>
-          commit((data) => {
-            data.entries.push({
-              id: uid('e'),
-              memberId,
-              points,
-              date,
-              note,
-              sample: false,
-              createdAt: new Date().toISOString(),
-            });
-          }, `إضافة ${points} نقطة لـ ${member ? member.name : 'عضو'}`),
+      const ok = await run(
+        () => API.addEntry({ memberId, reasonId, points, date, note }),
         'تم حفظ النقاط'
       );
-      $('entryNote').value = '';
+      if (ok) {
+        $('entryNote').value = '';
+        $('entryPoints').value = '';
+      }
     });
 
     $('addMemberForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const name = $('memberName').value.trim();
       if (!name) return toast('اسم العضو مطلوب', 'error');
-      await run(
-        () =>
-          commit((data) => {
-            data.members.push({
-              id: uid('m'),
-              name,
-              color: $('memberColor').value,
-              active: true,
-              sample: false,
-            });
-          }, `إضافة عضو: ${name}`),
+      const ok = await run(
+        () => API.addMember({ name, color: $('memberColor').value }),
         'تمت إضافة العضو'
       );
-      $('memberName').value = '';
+      if (ok) $('memberName').value = '';
     });
 
     $('editEntryForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       if (!editingEntryId) return;
-      const points = Number($('editPoints').value);
-      if (!Number.isInteger(points) || points < -1000 || points > 1000) {
-        return toast('النقاط لازم رقم صحيح بين -1000 و 1000', 'error');
-      }
+      const reasonId = $('editReason').value;
+      const reason = reasons().find((r) => r.id === reasonId);
+      const custom = !reason || reason.custom;
+      const note = $('editNote').value.trim();
+      const points = custom ? Number($('editPoints').value) : reason.points;
+      if (custom && !Number.isInteger(points)) return toast('اكتب عدد نقاط صحيح', 'error');
+      if (custom && !note) return toast('البند المخصص لازم يتكتب فيه السبب', 'error');
+
       const id = editingEntryId;
       const payload = {
         memberId: $('editMember').value,
+        reasonId,
         points,
         date: $('editDate').value,
-        note: $('editNote').value.trim(),
+        note,
       };
       closeEntryDialog();
-      await run(
-        () =>
-          commit((data) => {
-            const target = data.entries.find((e) => e.id === id);
-            if (target) Object.assign(target, payload);
-          }, 'تعديل حركة نقاط'),
-        'تم تعديل الحركة'
-      );
+      await run(() => API.updateEntry(id, payload), 'تم تعديل الحركة');
     });
 
     $('deleteEntryBtn').addEventListener('click', async () => {
@@ -881,13 +986,7 @@
       if (!window.confirm('حذف الحركة دي؟')) return;
       const id = editingEntryId;
       closeEntryDialog();
-      await run(
-        () =>
-          commit((data) => {
-            data.entries = data.entries.filter((e) => e.id !== id);
-          }, 'حذف حركة نقاط'),
-        'تم حذف الحركة'
-      );
+      await run(() => API.deleteEntry(id), 'تم حذف الحركة');
     });
 
     $('passwordForm').addEventListener('submit', async (event) => {
@@ -904,7 +1003,6 @@
       button.disabled = true;
       try {
         await API.changePassword(current, next);
-        state.admin = { at: Date.now() };
         event.target.reset();
         toast('تم تغيير كلمة السر', 'ok');
       } catch (err) {
@@ -916,25 +1014,17 @@
 
     $('clearSampleBtn').addEventListener('click', async () => {
       if (!window.confirm('مسح الأعضاء والنقاط التجريبية؟ البيانات الحقيقية مش هتتأثر.')) return;
-      await run(
-        () =>
-          commit((data) => {
-            data.entries = data.entries.filter((e) => !e.sample);
-            data.members = data.members.filter((m) => {
-              if (!m.sample) return true;
-              const hasReal = data.entries.some((e) => e.memberId === m.id);
-              if (hasReal) {
-                m.sample = false;
-                return true;
-              }
-              return false;
-            });
-          }, 'مسح البيانات التجريبية'),
-        'تم مسح البيانات التجريبية'
-      );
+      await run(() => API.clearSample(), 'تم مسح البيانات التجريبية');
     });
     $('bannerClearBtn').addEventListener('click', () => $('clearSampleBtn').click());
     $('bannerAdminBtn').addEventListener('click', () => showView('admin'));
+
+    document.querySelectorAll('#activityFilter .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        state.activityFilter = chip.dataset.filter;
+        renderActivity();
+      });
+    });
 
     $('exportBtn').addEventListener('click', () => {
       const memberById = new Map(state.data.members.map((m) => [m.id, m]));
@@ -944,9 +1034,10 @@
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
         .map((entry) => {
           const member = memberById.get(entry.memberId);
-          return [member ? member.name : '', entry.date, entry.points, entry.note || ''].map(escape).join(',');
+          const reason = reasonOf(entry);
+          return [member ? member.name : '', reason.label, entry.date, entry.points, entry.note || ''].map(escape).join(',');
         });
-      const csv = ['العضو,التاريخ,النقاط,ملاحظة'].concat(rows).join('\r\n');
+      const csv = ['العضو,البند,التاريخ,النقاط,السبب / ملاحظة'].concat(rows).join('\r\n');
       const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -964,8 +1055,10 @@
       resizeTimer = setTimeout(() => {
         if (!state.data) return;
         const model = buildModel();
-        if (state.view === 'kpi') renderKpi(model);
-        if (state.view === 'monthly') renderMonthly(model);
+        if (state.view === 'kpi') {
+          renderKpi(model);
+          renderMonthly(model);
+        }
       }, 180);
     });
 
@@ -981,9 +1074,12 @@
     $('errorBanner').hidden = true;
     try {
       await loadData();
-      if (!state.admin) {
+      try {
         const viewer = await API.me();
         if (viewer && viewer.canEdit) state.admin = { at: Date.now() };
+        else state.admin = null;
+      } catch (e) {
+        state.admin = null;
       }
       renderAll();
     } catch (err) {

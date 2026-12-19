@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#05070d" />
+    <meta name="theme-color" content="#0b0a0a" />
     <meta name="description" content="لوحة متابعة نقاط وأداء فريق سوني" />
+    <meta name="robots" content="noindex, nofollow" />
     <title>فريق سوني · متابعة النقاط والأداء</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff8a1f'/%3E%3Cstop offset='1' stop-color='%23ffd27a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230a1220'/%3E%3Cpath d='M14 44 L26 30 L36 38 L50 18' fill='none' stroke='url(%23g)' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff8a1f'/%3E%3Cstop offset='1' stop-color='%23ffd27a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b0a0a'/%3E%3Cpath d='M14 44 L26 30 L36 38 L50 18' fill='none' stroke='url(%23g)' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="css/app.css" />
   </head>
   <body>
@@ -33,19 +34,19 @@
         </span>
       </a>
 
-      <nav class="tabs" id="tabs" aria-label="أقسام اللوحة">
-        <button type="button" class="tab" data-view="dashboard">لوحة الفريق</button>
-        <button type="button" class="tab" data-view="kpi">مؤشرات الأداء</button>
-        <button type="button" class="tab" data-view="monthly">التقييم الشهري</button>
-        <button type="button" class="tab" data-view="admin" id="tabAdmin" hidden>الإدارة</button>
-      </nav>
-
       <div class="account">
         <span class="role-badge" id="roleBadge">زائر</span>
         <button type="button" class="btn small ghost" id="refreshBtn" title="تحديث البيانات">تحديث</button>
         <button type="button" class="btn small ghost" id="loginBtn">دخول المدير</button>
         <button type="button" class="btn small ghost" id="logoutBtn" hidden>خروج</button>
       </div>
+
+      <nav class="tabs" id="tabs" aria-label="أقسام اللوحة">
+        <button type="button" class="tab" data-view="dashboard">لوحة الفريق</button>
+        <button type="button" class="tab" data-view="kpi">المؤشرات والتقييم الشهري</button>
+        <button type="button" class="tab" data-view="activity">النشاط</button>
+        <button type="button" class="tab" data-view="admin" id="tabAdmin" hidden>الإدارة</button>
+      </nav>
     </header>
 
     <main class="page">
@@ -113,12 +114,12 @@
         </article>
       </section>
 
-      <!-- ============================== kpi =============================== -->
+      <!-- ===================== kpi + monthly (merged) ====================== -->
       <section class="view" id="view-kpi" hidden>
         <div class="view-head">
           <div>
-            <h2>مؤشرات الأداء</h2>
-            <p class="sub">تطوّر نقاط كل عضو يوم بيوم. كل خط لعضو، والنقاط والتواريخ ظاهرة على الخط.</p>
+            <h2>المؤشرات والتقييم الشهري</h2>
+            <p class="sub">تطوّر نقاط كل عضو يوم بيوم، وتقييم الفريق شهر بشهر، في صفحة واحدة.</p>
           </div>
           <div class="head-chip" id="kpiRange">—</div>
         </div>
@@ -137,39 +138,6 @@
           <p class="chart-foot muted" id="kpiFoot">دوس على أي خط أو اسمه عشان تبرزه لوحده، ودوس تاني (أو على مساحة فاضية) عشان تلغي.</p>
         </article>
 
-        <article class="card">
-          <div class="card-head">
-            <h3>سجل النقاط</h3>
-            <span class="muted" id="logCount"></span>
-          </div>
-          <div class="table-wrap">
-            <table class="table" id="logTable">
-              <thead>
-                <tr>
-                  <th>التاريخ</th>
-                  <th>العضو</th>
-                  <th>النقاط</th>
-                  <th class="note-cell">ملاحظة</th>
-                  <th id="logActionsHead" hidden></th>
-                </tr>
-              </thead>
-              <tbody id="logBody"></tbody>
-            </table>
-          </div>
-          <p class="empty" id="logEmpty" hidden>السجل فاضي.</p>
-        </article>
-      </section>
-
-      <!-- ============================ monthly ============================= -->
-      <section class="view" id="view-monthly" hidden>
-        <div class="view-head">
-          <div>
-            <h2>التقييم الشهري</h2>
-            <p class="sub">أداء الفريق شهر بشهر، وتفصيل كل عضو في الشهور المسجّلة.</p>
-          </div>
-          <div class="head-chip" id="monthlyRange">—</div>
-        </div>
-
         <article class="card chart-card">
           <div class="card-head">
             <h3>نقاط الفريق شهرياً</h3>
@@ -183,8 +151,9 @@
         <article class="card">
           <div class="card-head">
             <h3>تقييم شهر</h3>
-            <div class="chips" id="monthChips"></div>
+            <span class="muted" id="monthlyRange">—</span>
           </div>
+          <div class="chips" id="monthChips"></div>
           <div id="monthDetail" class="month-detail"></div>
         </article>
 
@@ -193,14 +162,45 @@
             <h3>أداء كل عضو في كل شهر</h3>
             <span class="muted">النقاط والترتيب داخل كل شهر</span>
           </div>
-          <div class="table-wrap">
-            <table class="table" id="monthTable">
-              <thead id="monthTableHead"></thead>
-              <tbody id="monthTableBody"></tbody>
-            </table>
-          </div>
+          <div id="monthMatrix"></div>
           <p class="empty" id="monthTableEmpty" hidden>مفيش بيانات كفاية.</p>
         </article>
+      </section>
+
+      <!-- ============================ activity ============================ -->
+      <section class="view" id="view-activity" hidden>
+        <div class="view-head">
+          <div>
+            <h2>النشاط</h2>
+            <p class="sub">كل حركة نقاط بالترتيب، الأحدث الأول: مين، على أنهي بند، كام نقطة، وليه، وإمتى اتسجلت.</p>
+          </div>
+          <div class="head-chip" id="activityCount">—</div>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>سجل الحركات</h3>
+            <div class="chips" id="activityFilter">
+              <button type="button" class="chip active" data-filter="all">الكل</button>
+              <button type="button" class="chip" data-filter="add">إضافات</button>
+              <button type="button" class="chip" data-filter="deduct">خصومات</button>
+            </div>
+          </div>
+          <ul class="activity-list" id="activityList"></ul>
+          <p class="empty" id="activityEmpty" hidden>لسه مفيش حركات مسجّلة.</p>
+        </article>
+
+        <details class="card points-card" id="pointsCard">
+          <summary>
+            <span class="summary-title">قائمة النقاط</span>
+            <span class="summary-meta" id="pointsCount">—</span>
+            <span class="summary-hint">اضغط للعرض</span>
+          </summary>
+          <ul class="points-list" id="pointsList"></ul>
+          <p class="points-note muted small">
+            بند «مخصص» المدير بس اللي بيستخدمه: هو اللي بيحدد النقاط، وشرط إنه يكتب السبب.
+          </p>
+        </details>
       </section>
 
       <!-- ============================= admin ============================== -->
@@ -208,9 +208,9 @@
         <div class="view-head">
           <div>
             <h2>الإدارة</h2>
-            <p class="sub">إضافة وتعديل النقاط، إدارة الأعضاء، وتغيير كلمة السر. كل تعديل بيتحفظ كـ commit في المخزن.</p>
+            <p class="sub">إضافة وتعديل النقاط من قائمة البنود، إدارة الأعضاء، وتغيير كلمة السر.</p>
           </div>
-          <div class="head-chip" id="adminRepoChip">صلاحية مدير</div>
+          <div class="head-chip">صلاحية مدير</div>
         </div>
 
         <div class="admin-grid">
@@ -221,18 +221,21 @@
                 <label for="entryMember">العضو</label>
                 <select id="entryMember" required></select>
               </div>
-              <div class="field-row">
-                <div class="field">
-                  <label for="entryPoints">النقاط</label>
-                  <input type="number" id="entryPoints" step="1" min="-1000" max="1000" value="10" required />
-                </div>
-                <div class="field">
-                  <label for="entryDate">التاريخ</label>
-                  <input type="date" id="entryDate" required />
-                </div>
+              <div class="field">
+                <label for="entryReason">البند</label>
+                <select id="entryReason" required></select>
+              </div>
+              <div class="field" id="entryPointsField" hidden>
+                <label for="entryPoints">النقاط (للمخصص)</label>
+                <input type="number" id="entryPoints" step="1" min="-1000" max="1000" />
+              </div>
+              <div class="points-preview" id="entryPreview">—</div>
+              <div class="field">
+                <label for="entryDate">التاريخ</label>
+                <input type="date" id="entryDate" required />
               </div>
               <div class="field">
-                <label for="entryNote">ملاحظة (اختياري)</label>
+                <label for="entryNote" id="entryNoteLabel">ملاحظة (اختياري)</label>
                 <input type="text" id="entryNote" maxlength="200" placeholder="مثال: 3 ريلز + تفاعل" />
               </div>
               <button type="submit" class="btn primary">حفظ النقاط</button>
@@ -252,7 +255,7 @@
           <article class="card wide">
             <div class="card-head">
               <h3>تعديل النقاط المسجّلة</h3>
-              <span class="muted">اضغط «تعديل» على أي سطر لتغيير العضو أو النقاط أو التاريخ.</span>
+              <span class="muted">اضغط «تعديل» على أي سطر لتغيير العضو أو البند أو التاريخ.</span>
             </div>
             <div class="table-wrap">
               <table class="table" id="adminLogTable">
@@ -260,8 +263,9 @@
                   <tr>
                     <th>التاريخ</th>
                     <th>العضو</th>
+                    <th>البند</th>
                     <th>النقاط</th>
-                    <th class="note-cell">ملاحظة</th>
+                    <th class="note-cell">السبب / ملاحظة</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -273,7 +277,7 @@
 
           <article class="card">
             <div class="card-head"><h3>كلمة سر المدير</h3></div>
-            <p class="muted small">بتتخزن في <code>data/config.json</code> كـ bcrypt hash، ومش موجودة نص صريح في أي مكان.</p>
+            <p class="muted small">بتتخزن على السيرفر كـ scrypt hash، ومش موجودة نص صريح في أي مكان. تغييرها بيلغي كل الجلسات المفتوحة.</p>
             <form id="passwordForm" class="form">
               <div class="field">
                 <label for="currentPassword">كلمة السر الحالية</label>
@@ -294,8 +298,8 @@
           <article class="card">
             <div class="card-head"><h3>إعدادات وبيانات</h3></div>
             <p class="muted small">
-              الدخول كمدير بيحتاج كلمة السر + مفتاح كتابة (توكن) للمخزن، والمفتاح متخزن في المتصفح ده بس.
-              لو سجلت خروج، هتحتاج تلصقه تاني.
+              الدخول محمي على السيرفر: مفيش أي صفحة إدارة ولا أي API بيتفتح من غير جلسة مدير صحيحة،
+              ومفيش حاجة سرية في ملفات المتصفح.
             </p>
             <div class="admin-actions">
               <button type="button" class="btn ghost" id="exportBtn">تنزيل CSV</button>
@@ -310,7 +314,7 @@
       <section class="view" id="view-locked" hidden>
         <article class="card locked">
           <h2>مش قادر أفتح اللوحة</h2>
-          <p class="muted" id="lockedText">جرّب تحديث الصفحة، أو اتأكد إن ملف البيانات موجود في المخزن.</p>
+          <p class="muted" id="lockedText">جرّب تحديث الصفحة.</p>
           <button type="button" class="btn primary" id="lockedRetryBtn">جرّب تاني</button>
         </article>
       </section>
@@ -332,7 +336,7 @@
           </div>
           <button type="submit" class="btn primary">دخول</button>
         </form>
-        <p class="muted small">كل الناس بتشوف اللوحة للقراءة فقط. المدير بس بيدخل بكلمة السر عشان يضيف أو يعدّل.</p>
+        <p class="muted small">كل الناس بتشوف اللوحة والنشاط وقائمة النقاط للقراءة فقط. المدير بس بيدخل بكلمة السر عشان يضيف أو يعدّل.</p>
         <button type="button" class="btn ghost close-btn" data-close>إلغاء</button>
       </div>
     </div>
@@ -347,18 +351,21 @@
             <label for="editMember">العضو</label>
             <select id="editMember" required></select>
           </div>
-          <div class="field-row">
-            <div class="field">
-              <label for="editPoints">النقاط</label>
-              <input type="number" id="editPoints" step="1" min="-1000" max="1000" required />
-            </div>
-            <div class="field">
-              <label for="editDate">التاريخ</label>
-              <input type="date" id="editDate" required />
-            </div>
+          <div class="field">
+            <label for="editReason">البند</label>
+            <select id="editReason" required></select>
+          </div>
+          <div class="field" id="editPointsField" hidden>
+            <label for="editPoints">النقاط (للمخصص)</label>
+            <input type="number" id="editPoints" step="1" min="-1000" max="1000" />
+          </div>
+          <div class="points-preview" id="editPreview">—</div>
+          <div class="field">
+            <label for="editDate">التاريخ</label>
+            <input type="date" id="editDate" required />
           </div>
           <div class="field">
-            <label for="editNote">ملاحظة</label>
+            <label for="editNote" id="editNoteLabel">السبب / ملاحظة</label>
             <input type="text" id="editNote" maxlength="200" />
           </div>
           <div class="dialog-actions">

@@ -1,17 +1,30 @@
 /* =========================================================
    api.js — كل الكلام مع السيرفر في مكان واحد.
-   البيانات محفوظة في SQLite على السيرفر، وكلمة سر المدير بتتحقق هناك.
+   البيانات محفوظة في SQLite على السيرفر، والصلاحيات بتتحقق هناك.
    ========================================================= */
 
 (function () {
   const base = (window.SITE_CONFIG && window.SITE_CONFIG.apiBase) || '/api';
 
+  // توكن CSRF بيجي من السيرفر بعد الدخول، وبيتبعت مع كل طلب بيكتب بيانات.
+  let csrfToken = null;
+
+  function setCsrf(token) {
+    csrfToken = token || null;
+  }
+
   async function request(path, options) {
     const opts = Object.assign({ credentials: 'same-origin', headers: {} }, options || {});
+    const method = String(opts.method || 'GET').toUpperCase();
+
     if (opts.body !== undefined && typeof opts.body !== 'string') {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(opts.body);
     }
+    if (method !== 'GET' && method !== 'HEAD' && csrfToken) {
+      opts.headers['X-CSRF-Token'] = csrfToken;
+    }
+
     let response;
     try {
       response = await fetch(base + path, opts);
@@ -20,6 +33,7 @@
       err.status = 0;
       throw err;
     }
+
     let payload = null;
     const text = await response.text();
     if (text) {
@@ -29,10 +43,12 @@
         payload = null;
       }
     }
+
     if (!response.ok) {
       const err = new Error((payload && payload.message) || 'حصل خطأ في السيرفر.');
       err.status = response.status;
       err.code = payload && payload.error;
+      if (response.status === 401 || response.status === 403) csrfToken = null;
       throw err;
     }
     return payload || {};
@@ -40,8 +56,7 @@
 
   /* ------------------------------ قراءة ------------------------------ */
 
-  async function load() {
-    const payload = await request('/data');
+  function normalize(payload) {
     const members = (payload.members || []).map((m) => ({
       id: m.id,
       name: m.name,
@@ -52,65 +67,123 @@
     const entries = (payload.entries || []).map((e) => ({
       id: e.id,
       memberId: e.member_id,
+      reasonId: e.reason_id || 'custom',
       points: e.points,
       date: e.entry_date,
       note: e.note || '',
       sample: !!e.is_sample,
+      createdAt: e.created_at || null,
+    }));
+    const reasons = (payload.reasons || []).map((r) => ({
+      id: r.id,
+      label: r.label,
+      points: r.points,
+      custom: !!r.custom,
     }));
     return {
-      version: 1,
+      version: 2,
       updatedAt: payload.updatedAt || new Date().toISOString(),
       members: members,
       entries: entries,
+      reasons: reasons,
       viewer: payload.viewer || null,
     };
   }
 
-  /* ------------------------------ كتابة ------------------------------ */
-
-  async function save(data) {
-    const members = (data.members || []).map((m) => ({
-      id: m.id,
-      name: m.name,
-      color: m.color,
-      active: m.active !== false,
-      is_sample: !!m.sample,
-    }));
-    const entries = (data.entries || []).map((e) => ({
-      id: e.id,
-      memberId: e.memberId,
-      points: e.points,
-      date: e.date,
-      note: e.note || '',
-      is_sample: !!e.sample,
-    }));
-    await request('/admin/data', { method: 'POST', body: { members: members, entries: entries } });
+  async function load() {
+    return normalize(await request('/data'));
   }
 
-  /* ---------------------------- الجلسة ---------------------------- */
+  /* ------------------------------ الجلسة ------------------------------ */
 
   async function me() {
-    return request('/me');
+    const payload = await request('/me');
+    if (payload && payload.csrfToken) setCsrf(payload.csrfToken);
+    return payload;
   }
 
   async function login(password) {
-    return request('/auth/login', { method: 'POST', body: { password: String(password || '') } });
+    const payload = await request('/auth/login', {
+      method: 'POST',
+      body: { password: String(password || '') },
+    });
+    setCsrf(payload.csrfToken);
+    return payload;
   }
 
   async function logout() {
-    return request('/auth/logout', { method: 'POST' });
+    try {
+      await request('/auth/logout', { method: 'POST' });
+    } finally {
+      setCsrf(null);
+    }
   }
 
+  /* ------------------------------ الحركات ------------------------------ */
+
+  const applySnapshot = (payload) => normalize(payload);
+
+  function addEntry(entry) {
+    return request('/admin/entries', { method: 'POST', body: entry }).then(applySnapshot);
+  }
+
+  function updateEntry(id, entry) {
+    return request(`/admin/entries/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: entry,
+    }).then(applySnapshot);
+  }
+
+  function deleteEntry(id) {
+    return request(`/admin/entries/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(applySnapshot);
+  }
+
+  /* ------------------------------ الأعضاء ------------------------------ */
+
+  function addMember(member) {
+    return request('/admin/members', { method: 'POST', body: member }).then(applySnapshot);
+  }
+
+  function updateMember(id, member) {
+    return request(`/admin/members/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: member,
+    }).then(applySnapshot);
+  }
+
+  function deleteMember(id) {
+    return request(`/admin/members/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(applySnapshot);
+  }
+
+  /* ------------------------------ إعدادات ------------------------------ */
+
   async function changePassword(current, next) {
-    return request('/admin/password', {
+    const payload = await request('/admin/password', {
       method: 'POST',
       body: { current: String(current || ''), next: String(next || '') },
     });
+    setCsrf(payload.csrfToken);
+    return payload;
   }
 
-  async function clearSample() {
-    return request('/admin/clear-sample', { method: 'POST' });
+  function clearSample() {
+    return request('/admin/clear-sample', { method: 'POST' }).then(applySnapshot);
   }
 
-  window.API = { load, save, me, login, logout, changePassword, clearSample, request };
+  window.API = {
+    load,
+    me,
+    login,
+    logout,
+    addEntry,
+    updateEntry,
+    deleteEntry,
+    addMember,
+    updateMember,
+    deleteMember,
+    changePassword,
+    clearSample,
+    request,
+    setCsrf,
+  };
 })();
