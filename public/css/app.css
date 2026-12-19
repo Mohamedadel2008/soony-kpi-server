@@ -154,18 +154,12 @@ a { color: inherit; }
 }
 
 .mark {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   flex: none;
-  border-radius: 11px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--inset);
-  display: grid;
-  place-items: center;
-  color: var(--brand);
-  font-size: 15px;
-  font-weight: 700;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .brand { min-width: 0; }
