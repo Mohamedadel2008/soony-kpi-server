@@ -1,363 +1,246 @@
 /* =========================================================
-   charts.js — رسم بياني واحد (SVG) بدون أي مكتبات.
-   كل خطوط الفريق فوق بعض في نفس المساحة، وكل خط فيه:
-   منحنى ناعم + سهم في الآخر + نقاط + اسم العضو في آخر خطه.
-   الضغط على أي خط (أو اسمه أو الشريحة اللي فوق) بيفرزه،
-   والضغط تاني بيلغي الإبراز.
-   المحور الأفقي من اليمين (الأقدم) للشمال (الأحدث) زي اتجاه الصفحة.
+   charts.js — رسم واحد بسيط بالـ SVG، من غير أي مكتبات.
+   «تراكمي»: خط درجات لكل عضو.
+   «كل يوم»: عمود لكل يوم.
+   الأحدث على الشمال، والأقدم على اليمين، زي اتجاه الصفحة.
    ========================================================= */
 
 (function () {
   'use strict';
 
   const NS = 'http://www.w3.org/2000/svg';
-  const FONT = "'Tajawal', system-ui, sans-serif";
   const nf = new Intl.NumberFormat('en-US');
-  const DIM = '#6e5f52';
+  const MUTED = 'rgba(255,243,224,0.55)';
+  const GRID = 'rgba(255,243,224,0.10)';
 
-  function svgEl(name, attrs, children) {
+  function el(name, attrs) {
     const node = document.createElementNS(NS, name);
     if (attrs) {
-      for (const key of Object.keys(attrs)) {
-        if (attrs[key] === null || attrs[key] === undefined) continue;
-        node.setAttribute(key, attrs[key]);
+      for (const key in attrs) {
+        const value = attrs[key];
+        if (value === null || value === undefined) continue;
+        node.setAttribute(key, value);
       }
-    }
-    if (children) {
-      for (const child of children) if (child) node.appendChild(child);
     }
     return node;
   }
 
-  function text(content, attrs) {
-    const node = svgEl('text', attrs);
+  function label(content, attrs) {
+    const node = el('text', attrs);
     node.textContent = content;
     return node;
   }
 
-  /** منحنى ناعم يعدّي على كل النقط (Catmull-Rom → Bézier). */
-  function smoothPath(points, tension) {
-    if (!points.length) return '';
-    if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-    const k = (tension === undefined ? 1 : tension) / 6;
-    let d = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 0; i < points.length - 1; i += 1) {
-      const p0 = points[i - 1] || points[i];
-      const p1 = points[i];
-      const p2 = points[i + 1];
-      const p3 = points[i + 2] || p2;
-      const c1x = p1.x + (p2.x - p0.x) * k;
-      const c1y = p1.y + (p2.y - p0.y) * k;
-      const c2x = p2.x - (p3.x - p1.x) * k;
-      const c2y = p2.y - (p3.y - p1.y) * k;
-      d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
-    }
-    return d;
-  }
-
-  function niceMax(value) {
-    if (!value || value <= 0) return 10;
-    const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
-    const steps = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
-    for (const step of steps) {
-      const candidate = step * magnitude;
-      if (candidate >= value) return candidate;
-    }
+  function niceStep(target) {
+    if (!(target > 0)) return 1;
+    const magnitude = Math.pow(10, Math.floor(Math.log10(target)));
+    const candidates = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+    for (const c of candidates) if (c * magnitude >= target) return c * magnitude;
     return 10 * magnitude;
   }
 
-  function defsFor(svg, entries) {
-    const defs = svgEl('defs');
-    entries.forEach((entry) => {
-      if (entry.type === 'gradient') {
-        const grad = svgEl('linearGradient', { id: entry.id, x1: '0', y1: '0', x2: '0', y2: '1' });
-        grad.appendChild(svgEl('stop', { offset: '0', 'stop-color': entry.color, 'stop-opacity': entry.from }));
-        grad.appendChild(svgEl('stop', { offset: '1', 'stop-color': entry.color, 'stop-opacity': '0' }));
-        defs.appendChild(grad);
-      }
-      if (entry.type === 'arrow') {
-        const marker = svgEl('marker', {
-          id: entry.id,
-          viewBox: '0 0 10 10',
-          refX: '8.6',
-          refY: '5',
-          markerWidth: '5.2',
-          markerHeight: '5.2',
-          orient: 'auto',
-          markerUnits: 'strokeWidth',
-        });
-        marker.appendChild(svgEl('path', { d: 'M 0.6 0.9 L 9 5 L 0.6 9.1 z', fill: entry.color }));
-        defs.appendChild(marker);
-      }
-    });
-    svg.appendChild(defs);
+  function clean(value) {
+    return Math.abs(value) < 1e-9 ? 0 : Math.round(value * 100) / 100;
   }
 
-  function animate(path) {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let length = 0;
-    try {
-      length = path.getTotalLength();
-    } catch (err) {
-      return;
-    }
-    if (!length) return;
-    path.style.strokeDasharray = String(length);
-    path.style.strokeDashoffset = String(length);
-    path.style.transition = 'stroke-dashoffset 800ms cubic-bezier(0.22, 0.61, 0.36, 1)';
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        path.style.strokeDashoffset = '0';
-      });
-    });
-  }
-
-  /* ---------------------------------------------------------------
-     الرسم الواحد: كل الخطوط فوق بعض + إبراز بالضغط
-     options: { id, dates, series:[{id,name,color,values}],
-                formatDate, formatShortDate, selectedId, onSelect }
-     --------------------------------------------------------------- */
-
-  function renderCombined(host, options) {
+  /* options: { dates, series:[{id,name,color,values}], mode, highlight, formatDate, height } */
+  function render(host, options) {
+    host.textContent = '';
     const dates = options.dates || [];
-    const series = (options.series || []).filter((s) => s && s.values && s.values.length);
-    host.innerHTML = '';
+    const series = (options.series || []).filter((s) => s.values && s.values.length);
     if (!dates.length || !series.length) return;
 
-    const selectedId = options.selectedId || null;
-    const width = Math.max(
-      280,
-      Math.round(host.clientWidth || (host.parentElement && host.parentElement.clientWidth) || 720)
+    const W = Math.max(280, host.clientWidth || 340);
+    const H = options.height || 230;
+    const padTop = 20;
+    const padBottom = 26;
+    const padLeft = 12;
+    const padRight = 34;
+    const plotW = W - padLeft - padRight;
+    const plotH = H - padTop - padBottom;
+    const n = dates.length;
+    const mode = options.mode === 'daily' ? 'daily' : 'cumulative';
+    const highlight = options.highlight || null;
+    const formatDate = options.formatDate || ((iso) => iso.slice(5).replace('-', '/'));
+
+    const x = (i) => (n === 1 ? padLeft + plotW / 2 : padLeft + (n - 1 - i) * (plotW / (n - 1)));
+
+    /* ---- مدى المحور الرأسي، مربوط على مضاعفات الخطوة ---- */
+    let dataMax = 0;
+    let dataMin = 0;
+    series.forEach((s) =>
+      s.values.forEach((v) => {
+        if (v > dataMax) dataMax = v;
+        if (v < dataMin) dataMin = v;
+      })
     );
-    const isNarrow = width < 560;
-    const padLeft = isNarrow ? 74 : 104; // مكان أسماء الأعضاء في آخر الخطوط
-    const padRight = isNarrow ? 32 : 46; // أرقام المحور الرأسي
-    const top = 18;
-    const plotH = isNarrow ? 240 : 330;
-    const bottom = top + plotH;
-    const height = bottom + 36;
+    if (dataMax === dataMin) dataMax = dataMin + 1;
+    const pad = (dataMax - dataMin) * 0.1 || 1;
+    const lo0 = dataMin < 0 ? dataMin - pad : 0;
+    const hi0 = dataMax + pad;
+    const step = niceStep((hi0 - lo0) / 3);
+    const lo = Math.floor(lo0 / step) * step;
+    const hi = Math.ceil(hi0 / step) * step;
+    const span = hi - lo || 1;
+    const y = (v) => padTop + ((hi - v) / span) * plotH;
 
-    const maxAll = Math.max.apply(null, series.reduce((acc, s) => acc.concat(s.values), [1]));
-    const max = niceMax(maxAll * 1.1);
-
-    const svg = svgEl('svg', { viewBox: `0 0 ${width} ${height}`, width, height, role: 'presentation' });
-    svg.style.fontFamily = FONT;
-    svg.style.touchAction = 'manipulation';
-
-    const defs = [];
-    series.forEach((item, index) => {
-      defs.push({ type: 'gradient', id: `fill-${options.id}-${index}`, color: item.color, from: 0.18 });
-      defs.push({ type: 'arrow', id: `arrow-${options.id}-${index}`, color: item.color });
-      defs.push({ type: 'arrow', id: `arrow-dim-${options.id}-${index}`, color: DIM });
+    const svg = el('svg', {
+      viewBox: `0 0 ${W} ${H}`,
+      width: '100%',
+      height: String(H),
+      preserveAspectRatio: 'none',
+      'aria-hidden': 'true',
+      focusable: 'false',
     });
-    defsFor(svg, defs);
 
-    const plotLeft = padLeft;
-    const plotRight = width - padRight;
-    const step = dates.length > 1 ? (plotRight - plotLeft) / (dates.length - 1) : 0;
-    const xAt = (index) => plotLeft + (dates.length - 1 - index) * step;
-    const yAt = (value) => bottom - (Math.max(0, value) / max) * plotH;
-
-    // خلفية: الضغط على أي مكان فاضي بيلغي الإبراز
-    const bg = svgEl('rect', { x: 0, y: 0, width, height, fill: 'transparent' });
-    bg.style.cursor = selectedId ? 'pointer' : 'default';
-    bg.addEventListener('pointerdown', () => {
-      if (selectedId && options.onSelect) options.onSelect(null);
-    });
-    svg.appendChild(bg);
-
-    // شبكة وأرقام المحور الرأسي
-    [0, 0.25, 0.5, 0.75, 1].forEach((ratio) => {
-      const y = bottom - ratio * plotH;
+    /* ---- شبكة ---- */
+    for (let v = lo; v <= hi + 1e-9; v += step) {
+      const gy = y(v);
+      const zero = Math.abs(v) < 1e-9;
       svg.appendChild(
-        svgEl('line', {
-          x1: plotLeft - 4,
-          y1: y,
-          x2: plotRight + 4,
-          y2: y,
-          stroke: ratio === 0 ? 'rgba(255,154,42,0.22)' : 'rgba(255,138,31,0.08)',
-          'stroke-width': 1,
-          'stroke-dasharray': ratio === 0 ? null : '3 6',
+        el('line', {
+          x1: padLeft,
+          x2: padLeft + plotW,
+          y1: gy,
+          y2: gy,
+          stroke: zero ? 'rgba(255,243,224,0.22)' : GRID,
+          'stroke-width': zero ? 1.2 : 1,
+          'stroke-dasharray': zero ? null : '3 5',
         })
       );
-      if (ratio === 0.5 || ratio === 1) {
-        svg.appendChild(
-          text(nf.format(Math.round(max * ratio)), {
-            x: plotRight + 10,
-            y: y + 4,
-            'text-anchor': 'start',
-            'font-size': isNarrow ? 9.5 : 10.5,
-            fill: 'rgba(162,144,127,0.9)',
-            direction: 'ltr',
-          })
-        );
-      }
+      svg.appendChild(
+        label(nf.format(clean(v)), {
+          x: W - padRight + 8,
+          y: gy + 3.5,
+          fill: MUTED,
+          'font-size': '10.5',
+          'font-weight': '500',
+          'text-anchor': 'start',
+          direction: 'ltr',
+        })
+      );
+    }
+
+    /* ---- محور أفقي ---- */
+    const maxLabels = W < 360 ? 3 : 4;
+    const picks = new Set();
+    if (n <= maxLabels) {
+      for (let i = 0; i < n; i += 1) picks.add(i);
+    } else {
+      for (let k = 0; k < maxLabels; k += 1) picks.add(Math.round((k * (n - 1)) / (maxLabels - 1)));
+    }
+    picks.forEach((i) => {
+      const px = Math.min(Math.max(x(i), padLeft + 14), padLeft + plotW);
+      svg.appendChild(
+        label(formatDate(dates[i]), {
+          x: px,
+          y: H - 8,
+          fill: MUTED,
+          'font-size': '10.5',
+          'font-weight': '500',
+          'text-anchor': 'middle',
+          direction: 'ltr',
+        })
+      );
     });
 
-    // نرسم المختار آخر واحد عشان يطلع فوق
-    const ordered = series
-      .map((item, index) => ({ item, index }))
-      .sort((a, b) => {
-        const av = a.item.id === selectedId ? 1 : 0;
-        const bv = b.item.id === selectedId ? 1 : 0;
-        return av - bv;
-      });
+    /* ---- البيانات ---- */
+    const plot = el('g');
+    const zeroY = y(0);
 
-    const endLabels = [];
-
-    ordered.forEach(({ item, index }) => {
-      const isSelected = item.id === selectedId;
-      const isDim = !!selectedId && !isSelected;
-      const color = isDim ? DIM : item.color;
-      const values = item.values;
-      const points = dates.map((_, i) => ({ x: xAt(i), y: yAt(values[i] || 0) }));
-      const line = smoothPath(points, 1);
-
-      if (isSelected) {
-        const areaD = `${line} L ${points[points.length - 1].x} ${bottom} L ${points[0].x} ${bottom} Z`;
-        svg.appendChild(
-          svgEl('path', { d: areaD, fill: `url(#fill-${options.id}-${index})`, stroke: 'none' })
-        );
-      }
-
-      const path = svgEl('path', {
-        d: line,
-        fill: 'none',
-        stroke: color,
-        'stroke-width': isSelected ? (isNarrow ? 3.4 : 3.8) : isDim ? 1.6 : isNarrow ? 2.2 : 2.5,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        'stroke-opacity': isDim ? 0.55 : 1,
-        'marker-end': `url(#arrow-${isDim ? 'dim-' : ''}${options.id}-${index})`,
-      });
-      svg.appendChild(path);
-      if (!isDim) animate(path);
-
-      // نقاط
-      points.forEach((point, i) => {
-        const g = svgEl('g');
-        g.appendChild(
-          svgEl('circle', {
-            cx: point.x,
-            cy: point.y,
-            r: isSelected ? (isNarrow ? 4 : 4.6) : isNarrow ? 2.9 : 3.3,
-            fill: isDim ? '#160f0a' : '#0b0a0a',
-            stroke: color,
-            'stroke-width': isSelected ? 2.4 : 1.8,
-            'stroke-opacity': isDim ? 0.5 : 1,
+    if (mode === 'cumulative') {
+      series.forEach((s) => {
+        const dim = highlight && highlight !== s.id;
+        let d = '';
+        for (let i = 0; i < n; i += 1) {
+          const px = x(i);
+          const pv = y(s.values[i]);
+          if (i === 0) d += `M ${px.toFixed(2)} ${pv.toFixed(2)}`;
+          else d += ` L ${px.toFixed(2)} ${y(s.values[i - 1]).toFixed(2)} L ${px.toFixed(2)} ${pv.toFixed(2)}`;
+        }
+        plot.appendChild(
+          el('path', {
+            d,
+            fill: 'none',
+            stroke: s.color,
+            'stroke-width': dim ? 2 : highlight === s.id ? 3.4 : 2.4,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+            opacity: dim ? 0.16 : 1,
           })
         );
-        const tip = svgEl('title');
-        tip.textContent = `${item.name} · ${options.formatDate(dates[i])} · ${nf.format(values[i] || 0)} نقطة`;
-        g.appendChild(tip);
-        svg.appendChild(g);
+        const showDots = !highlight || highlight === s.id;
+        if (showDots) {
+          for (let i = 0; i < n; i += 1) {
+            plot.appendChild(
+              el('circle', { cx: x(i), cy: y(s.values[i]), r: 3, fill: s.color, opacity: dim ? 0.16 : 1 })
+            );
+          }
+        }
+      });
 
-        // الأرقام تظهر للخط المختار بس
-        if (isSelected) {
-          const belowFits = point.y + (isNarrow ? 15 : 17) < bottom - 2;
-          const isLast = i === points.length - 1;
-          svg.appendChild(
-            text(nf.format(values[i] || 0), {
-              x: point.x,
-              y: isLast && belowFits ? point.y + (isNarrow ? 15 : 17) : point.y - (isNarrow ? 9 : 10),
-              'text-anchor': 'middle',
-              'font-size': isNarrow ? 10 : 11,
+      if (highlight) {
+        const s = series.find((item) => item.id === highlight);
+        if (s) {
+          const v = s.values[n - 1];
+          plot.appendChild(
+            label((v > 0 ? '+' : '') + nf.format(v), {
+              x: Math.min(Math.max(x(n - 1), padLeft + 14), padLeft + plotW),
+              y: Math.max(padTop + 10, y(v) - 12),
+              fill: s.color,
+              'font-size': '13',
               'font-weight': '700',
-              fill: '#fff3e0',
+              'text-anchor': 'middle',
               direction: 'ltr',
             })
           );
         }
-      });
+      }
+    } else {
+      const perDate = n === 1 ? plotW : plotW / (n - 1);
+      const groupW = Math.min(perDate * 0.56, 34);
+      const gap = 2;
+      const barW = Math.max(5, (groupW - gap * (series.length - 1)) / series.length);
+      const showValues = series.length === 1 && n <= 7;
 
-      endLabels.push({
-        id: item.id,
-        name: item.name,
-        color,
-        dim: isDim,
-        selected: isSelected,
-        y: points[points.length - 1].y,
+      dates.forEach((_, i) => {
+        const right = x(i) + groupW / 2;
+        series.forEach((s, j) => {
+          const v = s.values[i];
+          const bx = right - (j + 1) * barW - j * gap;
+          if (v) {
+            const top = v >= 0 ? y(v) : zeroY;
+            plot.appendChild(
+              el('rect', {
+                x: bx,
+                y: top,
+                width: barW,
+                height: Math.max(2, Math.abs(y(v) - zeroY)),
+                rx: Math.min(3, barW / 2),
+                fill: s.color,
+              })
+            );
+          }
+          if (showValues) {
+            plot.appendChild(
+              label((v > 0 ? '+' : '') + nf.format(v), {
+                x: bx + barW / 2,
+                y: v >= 0 ? y(v) - 6 : y(v) + 13,
+                fill: v ? (v > 0 ? '#F7B928' : '#FF5C33') : MUTED,
+                'font-size': '10.5',
+                'font-weight': '700',
+                'text-anchor': 'middle',
+                direction: 'ltr',
+              })
+            );
+          }
+        });
       });
-    });
-
-    // أسماء الأعضاء في آخر الخطوط، مع منع التراكب
-    const gap = isNarrow ? 14 : 16;
-    const labelY = endLabels
-      .slice()
-      .sort((a, b) => a.y - b.y)
-      .map((label) => ({ label, y: label.y }));
-    for (let i = 1; i < labelY.length; i += 1) {
-      if (labelY[i].y - labelY[i - 1].y < gap) labelY[i].y = labelY[i - 1].y + gap;
     }
-    const overflow = labelY.length ? labelY[labelY.length - 1].y - (bottom - 4) : 0;
-    if (overflow > 0) labelY.forEach((entry) => { entry.y -= overflow; });
 
-    labelY.forEach(({ label, y }) => {
-      const node = text(label.name, {
-        x: (padLeft - 12) / 2,
-        y: Math.max(top + 10, y) + 4,
-        'text-anchor': 'middle',
-        'font-size': isNarrow ? 11.5 : 13,
-        'font-weight': label.selected ? '800' : '700',
-        fill: label.dim ? '#7a6a5c' : label.color,
-        direction: 'rtl',
-      });
-      node.style.cursor = 'pointer';
-      node.addEventListener('pointerdown', (event) => {
-        event.stopPropagation();
-        if (options.onSelect) options.onSelect(label.id === selectedId ? null : label.id);
-      });
-      svg.appendChild(node);
-    });
-
-    // مساحات ضغط واسعة فوق كل خط
-    series.forEach((item) => {
-      const points = dates.map((_, i) => ({ x: xAt(i), y: yAt(item.values[i] || 0) }));
-      const hit = svgEl('path', {
-        d: smoothPath(points, 1),
-        fill: 'none',
-        stroke: 'rgba(0,0,0,0.001)',
-        'stroke-width': 26,
-        'stroke-linecap': 'round',
-      });
-      hit.style.cursor = 'pointer';
-      hit.addEventListener('pointerdown', (event) => {
-        event.stopPropagation();
-        if (options.onSelect) options.onSelect(item.id === selectedId ? null : item.id);
-      });
-      svg.appendChild(hit);
-    });
-
-    // تواريخ تحت المحور
-    const minLabelGap = isNarrow ? 82 : 88;
-    const stride = step >= 60 ? 1 : step > 0 ? Math.max(1, Math.ceil(minLabelGap / step)) : 1;
-    dates.forEach((date, index) => {
-      const isEdge = index === 0 || index === dates.length - 1;
-      if (!isEdge && index % stride !== 0) return;
-      svg.appendChild(
-        svgEl('line', {
-          x1: xAt(index),
-          y1: bottom + 6,
-          x2: xAt(index),
-          y2: bottom + 11,
-          stroke: 'rgba(255,154,42,0.28)',
-          'stroke-width': 1,
-        })
-      );
-      svg.appendChild(
-        text(options.formatShortDate(date), {
-          x: xAt(index),
-          y: bottom + 24,
-          'text-anchor': 'middle',
-          'font-size': isNarrow ? 10 : 11,
-          fill: '#a2907f',
-          direction: 'rtl',
-        })
-      );
-    });
-
+    svg.appendChild(plot);
     host.appendChild(svg);
   }
 
-  window.KPICharts = { combined: renderCombined };
+  window.Charts = { render };
 })();
