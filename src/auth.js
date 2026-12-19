@@ -129,17 +129,46 @@ function requireAdmin(req, res, next) {
   return next();
 }
 
+/**
+ * الأسماء اللي السيرفر معروف بيها. الموقع شغال ورا بروكسي (InstaBox)، فالبروكسي
+ * بيغيّر الهوست، فبنسيب الأصل يطابق أي اسم من دول: x-forwarded-host، أو الهوست
+ * اللي واصل للسيرفر، أو PUBLIC_ORIGIN اللي متسجل في الـ unit.
+ */
+function knownHosts(req) {
+  const hosts = new Set();
+  const first = (value) => (typeof value === 'string' ? value.split(',')[0].trim().toLowerCase() : '');
+  const forwarded = first(req.headers['x-forwarded-host']);
+  const host = first(req.headers.host);
+  if (forwarded) hosts.add(forwarded);
+  if (host) hosts.add(host);
+  const publicOrigin = first(process.env.PUBLIC_ORIGIN);
+  if (publicOrigin) {
+    try {
+      hosts.add(new URL(publicOrigin).host.toLowerCase());
+    } catch {
+      /* ignore */
+    }
+  }
+  return hosts;
+}
+
 /** حماية CSRF: توكن مطابق للجلسة + نفس الأصل. */
 function requireCsrf(req, res, next) {
   const origin = req.headers.origin;
   if (origin) {
     let originHost = null;
     try {
-      originHost = new URL(origin).host;
+      originHost = new URL(origin).host.toLowerCase();
     } catch {
       originHost = null;
     }
-    if (!originHost || originHost !== req.headers.host) {
+    if (!originHost || !knownHosts(req).has(originHost)) {
+      console.warn('[csrf] origin mismatch', JSON.stringify({
+        origin,
+        host: req.headers.host || '',
+        forwardedHost: req.headers['x-forwarded-host'] || '',
+        publicOrigin: process.env.PUBLIC_ORIGIN || '',
+      }));
       return res.status(403).json({ error: 'forbidden', message: 'الطلب مرفوض.' });
     }
   }
