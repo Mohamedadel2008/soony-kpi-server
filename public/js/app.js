@@ -626,19 +626,12 @@
     if (hasData) {
       /* ---------- نقاط الفريق: كل الأعضاء على رسم واحد + خط الإجمالي ---------- */
       const teamSeries = [];
+      /* خط الفريق بيتضاف الآخر عشان يترسم فوق خطوط الأعضاء ومايتغطاش */
       if (state.mode === 'cumulative') {
         let teamRunning = 0;
         const teamValues = dates.map((d) => {
           teamRunning += scoped.filter((e) => e.date === d).reduce((sum, e) => sum + e.points, 0);
           return teamRunning;
-        });
-        teamSeries.push({
-          id: 'team',
-          name: 'الفريق',
-          color: LIGHT_THEME ? '#17131C' : '#F6F1EC',
-          weight: 3.2,
-          bubble: true,
-          values: teamValues,
         });
         members.forEach((m) => {
           let running = 0;
@@ -650,18 +643,19 @@
           });
           teamSeries.push({ id: m.id, name: m.name, color: colorOf(m.id), weight: 2, values });
         });
-      } else {
-        /* كل يوم: نفس الخطوط، بس كل نقطة هي نقاط اليوم نفسه مش المجموع */
         teamSeries.push({
           id: 'team',
           name: 'الفريق',
           color: LIGHT_THEME ? '#17131C' : '#F6F1EC',
           weight: 3.2,
           bubble: true,
-          values: dates.map((d) =>
-            scoped.filter((e) => e.date === d).reduce((sum, e) => sum + e.points, 0)
-          ),
+          values: teamValues,
         });
+      } else {
+        /* كل يوم: نفس الخطوط، بس كل نقطة هي نقاط اليوم نفسه مش المجموع */
+        const dayTeam = dates.map((d) =>
+          scoped.filter((e) => e.date === d).reduce((sum, e) => sum + e.points, 0)
+        );
         members.forEach((m) => {
           teamSeries.push({
             id: m.id,
@@ -672,6 +666,14 @@
               scoped.filter((e) => e.date === d && e.memberId === m.id).reduce((sum, e) => sum + e.points, 0)
             ),
           });
+        });
+        teamSeries.push({
+          id: 'team',
+          name: 'الفريق',
+          color: LIGHT_THEME ? '#17131C' : '#F6F1EC',
+          weight: 3.2,
+          bubble: true,
+          values: dayTeam,
         });
       }
       drawChart($('chartHost'), dates, teamSeries, { highlight: state.highlight });
