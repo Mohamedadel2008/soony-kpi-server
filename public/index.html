@@ -18,13 +18,15 @@
         z-index: 9999;
         display: grid;
         place-items: center;
+        /* السبلاش بيختفي من غير JS خالص: التوقيت كله في CSS */
+        animation: splash-hide 0s linear 1.28s forwards;
       }
       #splash::before {
         content: '';
         position: absolute;
         inset: 0;
         background: #0b0a0a;
-        transition: opacity 0.2s ease;
+        animation: splash-bg-out 0.2s ease 1s forwards;
       }
       #splash .splash-orb {
         position: relative;
@@ -33,42 +35,50 @@
         height: 104px;
         display: block;
         transform-origin: center;
-        transition: transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.09s ease 0.19s;
+        animation: splash-in 0.24s cubic-bezier(0.22, 0.61, 0.36, 1) both,
+          orb-settle 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) 1s forwards;
       }
       #splash .splash-orb img {
         width: 100%;
         height: 100%;
         display: block;
         border-radius: 50%;
-        animation: splash-in 0.24s cubic-bezier(0.22, 0.61, 0.36, 1) both;
-      }
-      #splash.is-out {
-        pointer-events: none;
-      }
-      #splash.is-out::before {
-        opacity: 0;
-      }
-      #splash.is-out .splash-orb {
-        opacity: 0;
       }
       /* شعار الهيدر بيستنى لحد ما شعار السبلاش يوصل مكانه */
       img.mark {
-        transition: opacity 0.16s ease;
+        opacity: 1;
       }
       body.is-booting img.mark {
         opacity: 0;
+        animation: mark-in 0.18s ease 1.2s forwards;
       }
       @keyframes splash-in {
         from { opacity: 0; transform: scale(0.94); }
         to { opacity: 1; transform: scale(1); }
       }
+      /* الشعار بينزل لمكانه في الهيدر: أعلى اليمين، بنفس مقاسه هناك */
+      @keyframes orb-settle {
+        to {
+          transform: translate(calc(50vw - 31px), calc(36px - 50vh)) scale(0.289);
+          opacity: 0;
+        }
+      }
+      @keyframes splash-bg-out {
+        to { opacity: 0; }
+      }
+      @keyframes splash-hide {
+        to { visibility: hidden; }
+      }
+      @keyframes mark-in {
+        to { opacity: 1; }
+      }
       @media (prefers-reduced-motion: reduce) {
-        #splash .splash-orb img { animation: none; }
-        #splash .splash-orb { transition: opacity 0.2s ease; }
-        #splash.is-out .splash-orb { transform: none !important; }
+        #splash .splash-orb { animation: splash-fade 0.2s ease 1s forwards; }
+        body.is-booting img.mark { animation: mark-in 0.18s ease 1.16s forwards; }
+        @keyframes splash-fade { to { opacity: 0; } }
       }
     </style>
-    <link rel="stylesheet" href="css/app.css?v=20" />
+    <link rel="stylesheet" href="css/app.css?v=21" />
   </head>
   <body class="is-loading is-booting">
     <div id="splash" aria-hidden="true">
@@ -440,9 +450,9 @@
 
     <div class="toast" id="toast" hidden></div>
 
-    <script src="js/site-config.js?v=20" defer></script>
-    <script src="js/api.js?v=20" defer></script>
-    <script src="js/charts.js?v=20" defer></script>
-    <script src="js/app.js?v=20" defer></script>
+    <script src="js/site-config.js?v=21" defer></script>
+    <script src="js/api.js?v=21" defer></script>
+    <script src="js/charts.js?v=21" defer></script>
+    <script src="js/app.js?v=21" defer></script>
   </body>
 </html>
