@@ -3,6 +3,23 @@
 موقع لتسجيل نقاط فريق السوشيال ميديا يوم بيوم، ومتابعة تطوّر كل عضو، والتقييم الشهري.
 الواجهة عربي بالكامل، من اليمين للشمال، وشغالة على الموبايل والكمبيوتر.
 
+## نسختين من الموقع
+
+| النسخة | العنوان | بتشتغل إزاي |
+| --- | --- | --- |
+| السيرفر الكامل | https://8080-agrhtwtq3hyjgcwebhc5xbj4xe.instabox.tech | الواجهة والـ API من نفس المكان، والجلسة كوكي على نفس الدومين |
+| GitHub Pages | https://mohamedadel2008.github.io/soony-kpi/ | الواجهة بس من فرع `gh-pages`، والبيانات والصور بتجيلها من الـ API على السيرفر |
+
+نسخة GitHub Pages مالهاش سيرفر: لو السيرفر وقع، الصفحة بتفتح بس مفيش بيانات. الـ API لازم يسمح لأصل Pages بالكتابة (شوف `CORS_ORIGINS` تحت).
+
+تحديث نسخة Pages بعد أي تعديل في `public/`:
+
+```bash
+API_BASE="https://8080-agrhtwtq3hyjgcwebhc5xbj4xe.instabox.tech/api" bash scripts/publish-pages.sh
+```
+
+السكربت بياخد نسخة من `public/`، بيحط `js/site-config.js` بعنوان الـ API الكامل، بيضيف `.nojekyll`، وبيعمل push لفرع `gh-pages`. إعداد Pages في الريبو: **Settings → Pages → Source: Deploy from a branch → gh-pages / (root)**.
+
 ## الصفحات
 
 أربع شاشات في شريط تحت، وشاشة إدارة بتتفتح للمدير بس.
@@ -89,7 +106,7 @@ npm run set-password "NewPass!2027"
 - `/admin` نفسه بيرجّع تحويل للرئيسية لأي حد مش داخل كمدير، ومش بيسرّب أي حاجة.
 - كوكي الجلسة: `HttpOnly` + `SameSite=Strict` + `Secure` على HTTPS، والجلسة بتخلص بعد 12 ساعة، والخروج بيلغيها من السيرفر.
 - السيرفر بيخزن SHA-256 لتوكن الجلسة، مش التوكن نفسه.
-- CSRF: كل طلب بيكتب بيانات لازم يحمل هيدر `X-CSRF-Token` مطابق لتوكن الجلسة، والأصل (Origin) لازم يكون نفس الموقع.
+- CSRF: كل طلب بيكتب بيانات لازم يحمل هيدر `X-CSRF-Token` مطابق لتوكن الجلسة، والأصل (Origin) لازم يكون نفس الموقع أو أصل متسجل في `CORS_ORIGINS` — أي أصل تاني بياخد **403**.
 - الدخول بيتقفل 15 دقيقة بعد 5 محاولات غلط من نفس العنوان، والرسالة واحدة في كل حالات الفشل.
 - الهيدرز: CSP، `X-Frame-Options`، `X-Content-Type-Options`، `noindex`، و`Cache-Control: no-store` على الـ API.
 
@@ -102,6 +119,8 @@ npm run set-password "NewPass!2027"
 | `ADMIN_PASSWORD` | — | أول كلمة سر للمدير (مرة واحدة وقت إنشاء القاعدة) |
 | `COOKIE_SECURE` | — | `1` عشان تفرض كوكي `Secure` حتى لو الـ proxy مش بيقول HTTPS |
 | `PUBLIC_ORIGIN` | — | أصل الموقع الكامل (مثلاً `https://example.com`) لو الموقع ورا proxy أو دومين تاني، عشان فحص الـ CSRF يعرف الأصل الصح |
+| `CORS_ORIGINS` | — | أصول إضافية مسموح لها تقرا وتكتب على الـ API، مفصولة بفاصلة (مثلاً `https://mohamedadel2008.github.io`). مفيش wildcard |
+| `COOKIE_CROSS_SITE` | — | `1` عشان كوكي الجلسة يبقى `SameSite=None; Secure` — لازم لما الواجهة تبقى على دومين تاني زي GitHub Pages |
 
 ## البيانات
 

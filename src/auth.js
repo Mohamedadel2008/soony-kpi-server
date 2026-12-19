@@ -47,21 +47,65 @@ function parseCookies(header) {
   return out;
 }
 
+/* لما الواجهة تبقى على دومين تاني (GitHub Pages) الكوكي لازم SameSite=None عشان تتبعت،
+   وده مسموح بس مع Secure. الحماية من CSRF بتيجي من التوكن + فحص الأصل مش من الكوكي. */
+function cookieSameSite() {
+  return process.env.COOKIE_CROSS_SITE === '1' ? 'None' : 'Strict';
+}
+
 function sessionCookie(token, secure) {
   const parts = [
     `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
-    'SameSite=Strict',
+    `SameSite=${cookieSameSite()}`,
   ];
   if (secure) parts.push('Secure');
   return parts.join('; ');
 }
 
 function clearCookie(secure) {
-  const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=Strict', 'Max-Age=0'];
+  const parts = [
+    `${SESSION_COOKIE}=`,
+    'Path=/',
+    'HttpOnly',
+    `SameSite=${cookieSameSite()}`,
+    'Max-Age=0',
+  ];
   if (secure) parts.push('Secure');
   return parts.join('; ');
+}
+
+/* الأصول المسموح لها تكتب: أصل الموقع نفسه + أي أصل متسجل في CORS_ORIGINS
+   (مثلاً نسخة GitHub Pages). أي أصل تاني بيترفض — مفيش wildcard هنا. */
+function allowedOrigins() {
+  const list = new Set();
+  const add = (value) => {
+    if (typeof value !== 'string') return;
+    value.split(',').forEach((raw) => {
+      const item = raw.trim();
+      if (!item) return;
+      try {
+        list.add(new URL(item).origin.toLowerCase());
+      } catch {
+        /* ignore malformed */
+      }
+    });
+  };
+  add(process.env.PUBLIC_ORIGIN);
+  add(process.env.CORS_ORIGINS);
+  return list;
+}
+
+function originAllowed(origin) {
+  if (!origin) return false;
+  let normalized = null;
+  try {
+    normalized = new URL(origin).origin.toLowerCase();
+  } catch {
+    return false;
+  }
+  return allowedOrigins().has(normalized);
 }
 
 function isSecureRequest(req) {
@@ -162,7 +206,8 @@ function requireCsrf(req, res, next) {
     } catch {
       originHost = null;
     }
-    if (!originHost || !knownHosts(req).has(originHost)) {
+    const sameHost = originHost && knownHosts(req).has(originHost);
+    if (!sameHost && !originAllowed(origin)) {
       console.warn('[csrf] origin mismatch', JSON.stringify({
         origin,
         host: req.headers.host || '',
@@ -223,6 +268,8 @@ function clearFailures(key) {
 }
 
 module.exports = {
+  allowedOrigins,
+  originAllowed,
   parseCookies,
   sessionCookie,
   clearCookie,

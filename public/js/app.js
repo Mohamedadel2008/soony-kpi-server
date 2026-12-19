@@ -16,6 +16,17 @@
   const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const PALETTE = ['#FF8A1F', '#F5A623', '#F7B928', '#E8610A', '#FFD27A', '#C46A12', '#E97612'];
   const nf = new Intl.NumberFormat('en-US');
+  /* أصل الـ API: على نفس السيرفر بيبقى '' وعلى GitHub Pages بيبقى عنوان السيرفر،
+     عشان الصور والملفات اللي جاية من الـ API تتحوّل لعنوان كامل. */
+  const API_ROOT = (function () {
+    const base = (window.SITE_CONFIG && window.SITE_CONFIG.apiBase) || '/api';
+    return String(base).replace(/\/api\/?$/, '');
+  })();
+  function assetUrl(url) {
+    if (!url) return '';
+    if (/^(https?:|data:|blob:)/i.test(url)) return url;
+    return API_ROOT + (url.charAt(0) === '/' ? url : '/' + url);
+  }
 
   const state = {
     data: null,
@@ -181,7 +192,7 @@
     }
     if (member && member.photo) {
       const img = document.createElement('img');
-      img.src = member.photo;
+      img.src = assetUrl(member.photo);
       img.alt = '';
       av.appendChild(img);
     } else {
@@ -208,7 +219,7 @@
       av.style.background = `linear-gradient(150deg, ${row.color}, #F7B928)`;
       if (row.photo) {
         const img = document.createElement('img');
-        img.src = row.photo;
+        img.src = assetUrl(row.photo);
         img.alt = '';
         img.loading = 'lazy';
         av.appendChild(img);
@@ -275,7 +286,7 @@
         points: map.get(m.id) || 0,
         color: colorOf(m.id),
         role: m.role || '',
-        photo: m.photo || '',
+        photo: assetUrl(m.photo || ''),
         last: last.get(m.id) || null,
       }))
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'ar'));
@@ -1075,7 +1086,7 @@
     prev.textContent = '';
     if (photo) {
       const img = document.createElement('img');
-      img.src = photo;
+      img.src = assetUrl(photo);
       img.alt = '';
       prev.appendChild(img);
     } else {

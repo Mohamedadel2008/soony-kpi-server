@@ -14,7 +14,7 @@
   }
 
   async function request(path, options) {
-    const opts = Object.assign({ credentials: 'same-origin', headers: {} }, options || {});
+    const opts = Object.assign({ credentials: 'include', headers: {} }, options || {});
     const method = String(opts.method || 'GET').toUpperCase();
 
     if (opts.body !== undefined && typeof opts.body !== 'string') {

@@ -51,6 +51,27 @@ app.use((req, res, next) => {
   next();
 });
 
+/* ------------------------------------------------------------------ */
+/* CORS: الواجهة ممكن تشتغل من GitHub Pages وأصلها مختلف عن الـ API.   */
+/* بنسمح بالأصول المسجّلة بس (PUBLIC_ORIGIN / CORS_ORIGINS) — مش أي أصل. */
+/* ------------------------------------------------------------------ */
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && auth.originAllowed(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-CSRF-Token');
+    res.setHeader('Access-Control-Max-Age', '600');
+    if (req.method === 'OPTIONS') return res.status(204).end();
+  } else if (origin && req.method === 'OPTIONS') {
+    // أصل غريب: منرجعش أي هيدر CORS، والمتصفح هيمنع الطلب.
+    return res.status(403).json({ error: 'forbidden', message: 'الطلب مرفوض.' });
+  }
+  return next();
+});
+
 app.use(express.json({ limit: '1mb' }));
 app.use(auth.attachSession(db));
 
@@ -70,6 +91,11 @@ app.get('/uploads/p/:id', (req, res) => {
   res.setHeader('Content-Type', photo.mime);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+  const origin = req.headers.origin;
+  if (origin && auth.originAllowed(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
   return res.end(Buffer.from(photo.bytes));
 });
 
