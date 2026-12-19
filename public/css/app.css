@@ -511,6 +511,54 @@ input:focus, select:focus, button:focus-visible {
 .tab svg { width: 22px; height: 22px; }
 .tab.on { color: var(--accent); }
 
+
+/* ------------------------------ إحساس الكارت والهيرو ------------------------------ */
+
+.hello { font-size: 22px; font-weight: 800; margin: 4px 0 2px; letter-spacing: -0.2px; line-height: 1.3; }
+.hello span { color: var(--accent); }
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  margin: 0 0 16px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(255, 138, 31, 0.16), rgba(255, 138, 31, 0.03));
+  box-shadow: inset 0 1px 0 rgba(255, 243, 224, 0.12), 0 14px 28px rgba(0, 0, 0, 0.38);
+  cursor: pointer;
+  animation: rise 0.3s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+.hero .disc {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 23px;
+  font-weight: 800;
+  color: #150C04;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.hero .h-meta { min-width: 0; }
+.hero .h-name { font-size: 17px; font-weight: 800; }
+.hero .h-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero .h-badge {
+  margin-inline-start: auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(11, 10, 10, 0.55);
+  color: var(--gold);
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.item { border-radius: 18px; padding: 14px 16px; box-shadow: inset 0 1px 0 rgba(255, 243, 224, 0.05); }
+
 /* ------------------------------ حركة وحياة ------------------------------ */
 
 @keyframes rise { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }

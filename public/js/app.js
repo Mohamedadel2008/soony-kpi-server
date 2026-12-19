@@ -149,10 +149,11 @@
   function renderRank(listEl, rows, onTap, options) {
     listEl.textContent = '';
     const showLast = !!(options && options.showLast);
+    const rankOffset = (options && options.rankOffset) || 0;
     const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.points)));
     rows.forEach((row, i) => {
       const li = document.createElement('li');
-      li.className = 'rise' + (i === 0 ? ' top' : '');
+      li.className = 'rise' + (i === 0 && rankOffset === 0 ? ' top' : '');
       li.style.setProperty('--i', String(Math.min(i, 10)));
 
       const btn = document.createElement('button');
@@ -161,7 +162,7 @@
 
       const no = document.createElement('span');
       no.className = 'no';
-      no.textContent = String(i + 1);
+      no.textContent = String(i + 1 + rankOffset);
 
       const nm = document.createElement('span');
       nm.className = 'nm';
@@ -214,11 +215,46 @@
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'ar'));
   }
 
+  function renderHero(rows) {
+    const hero = $('heroCard');
+    if (!rows.length) {
+      hero.hidden = true;
+      return;
+    }
+    const top = rows[0];
+    hero.hidden = false;
+    hero.textContent = '';
+
+    const disc = document.createElement('div');
+    disc.className = 'disc';
+    disc.style.background = `linear-gradient(135deg, ${top.color}, #F7B928)`;
+    disc.textContent = top.name.trim().charAt(0);
+
+    const meta = document.createElement('div');
+    meta.className = 'h-meta';
+    const name = document.createElement('div');
+    name.className = 'h-name';
+    name.textContent = top.name;
+    const sub = document.createElement('div');
+    sub.className = 'h-sub';
+    sub.textContent = top.last ? `الأول في الفريق · آخر حركة ${dayLabel(top.last)}` : 'الأول في الفريق';
+    meta.append(name, sub);
+
+    const badge = document.createElement('div');
+    badge.className = 'h-badge';
+    badge.textContent = signed(top.points);
+    countUp(badge, top.points, 180);
+
+    hero.append(disc, meta, badge);
+    hero.onclick = () => openMember(top.id);
+  }
+
   function renderTeam() {
     if (!state.data) return;
     const members = activeMembers();
     const rows = rankRows(state.data.entries);
-    renderRank($('rankList'), rows, (row) => openMember(row.id), { showLast: true });
+    renderHero(rows);
+    renderRank($('rankList'), rows.slice(1), (row) => openMember(row.id), { showLast: true, rankOffset: 1 });
     $('rankList').hidden = rows.length === 0;
     $('teamEmpty').hidden = rows.length > 0;
 

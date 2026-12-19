@@ -232,13 +232,27 @@
         const s = series.find((item) => item.id === highlight);
         if (s) {
           const v = s.values[n - 1];
+          const text = (v > 0 ? '+' : '') + nf.format(v);
+          const lx = Math.min(Math.max(x(n - 1), padLeft + 20), padLeft + plotW - 6);
+          const ly = Math.max(padTop + 14, y(v) - 14);
+          const w = text.length * 8 + 18;
           plot.appendChild(
-            label((v > 0 ? '+' : '') + nf.format(v), {
-              x: Math.min(Math.max(x(n - 1), padLeft + 14), padLeft + plotW),
-              y: Math.max(padTop + 10, y(v) - 12),
+            el('rect', {
+              x: lx - w / 2,
+              y: ly - 11,
+              width: w,
+              height: 21,
+              rx: 10.5,
               fill: s.color,
-              'font-size': '13',
-              'font-weight': '700',
+            })
+          );
+          plot.appendChild(
+            label(text, {
+              x: lx,
+              y: ly + 4,
+              fill: '#150C04',
+              'font-size': '12.5',
+              'font-weight': '800',
               'text-anchor': 'middle',
               direction: 'ltr',
             })
