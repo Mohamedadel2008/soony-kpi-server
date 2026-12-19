@@ -111,9 +111,10 @@
   const clockFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
 
   /** عدّاد بيطلع من صفر للرقم — بيتقفل لو المستخدم طالب تقليل الحركة. */
-  function countUp(el, value, delay) {
+  function countUp(el, value, delay, fmt) {
+    const format = fmt || signed;
     if (reduceMotion || !el) {
-      el.textContent = signed(value);
+      el.textContent = format(value);
       return;
     }
     const start = performance.now() + (delay || 0);
@@ -122,11 +123,11 @@
     const ease = (t) => 1 - Math.pow(1 - t, 3);
     function frame(now) {
       const t = Math.min(1, Math.max(0, (now - start) / duration));
-      el.textContent = signed(Math.round(from + (value - from) * ease(t)));
+      el.textContent = format(Math.round(from + (value - from) * ease(t)));
       if (t < 1) requestAnimationFrame(frame);
-      else el.textContent = signed(value);
+      else el.textContent = format(value);
     }
-    el.textContent = signed(from);
+    el.textContent = format(from);
     requestAnimationFrame(frame);
   }
 
@@ -198,7 +199,10 @@
 
       const nm = document.createElement('span');
       nm.className = 'nm';
-      nm.textContent = row.name;
+      const nameEl = document.createElement('span');
+      nameEl.className = 'name';
+      nameEl.textContent = row.name;
+      nm.appendChild(nameEl);
       const subText = row.role || (opts.showLast && row.last ? `آخر حركة ${dayLabel(row.last)}` : '');
       if (subText) {
         const sub = document.createElement('span');
@@ -207,12 +211,31 @@
         nm.appendChild(sub);
       }
 
+      const bar = document.createElement('span');
+      bar.className = 'bar';
+      const fill = document.createElement('i');
+      const peak = Math.max(1, opts.peak || 1);
+      fill.style.width = Math.round((Math.max(0, row.points) / peak) * 100) + '%';
+      bar.appendChild(fill);
+      nm.appendChild(bar);
+
       const pts = document.createElement('span');
       pts.className = 'pts ' + ptsClass(row.points);
       pts.textContent = signed(row.points);
       countUp(pts, row.points, 120 + i * 55);
 
-      btn.append(av, nm, pts);
+      const chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      chev.setAttribute('class', 'chev');
+      chev.setAttribute('viewBox', '0 0 24 24');
+      chev.setAttribute('fill', 'none');
+      chev.setAttribute('stroke', 'currentColor');
+      chev.setAttribute('stroke-width', '1.5');
+      chev.setAttribute('stroke-linecap', 'round');
+      chev.setAttribute('stroke-linejoin', 'round');
+      chev.setAttribute('aria-hidden', 'true');
+      chev.innerHTML = '<path d="M14.5 6l-6 6 6 6" />';
+
+      btn.append(av, nm, pts, chev);
       if (onTap) btn.addEventListener('click', () => onTap(row));
       li.appendChild(btn);
       listEl.appendChild(li);
@@ -239,55 +262,130 @@
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'ar'));
   }
 
-  function renderStats(rows) {
-    const host = $('teamStats');
-    if (!host) return;
-    const total = rows.reduce((sum, r) => sum + r.points, 0);
-    const avg = rows.length ? Math.round(total / rows.length) : 0;
-    const items = [
-      [nf.format(rows.length), 'عضو'],
-      [signed(total), 'إجمالي النقاط'],
-      [nf.format(avg), 'متوسط الفرد'],
-    ];
+  function isoShift(iso, days) {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function drawSpark(host, values) {
     host.textContent = '';
-    items.forEach(([value, label]) => {
-      const box = document.createElement('div');
-      box.className = 'stat';
-      const n = document.createElement('div');
-      n.className = 'n';
-      n.textContent = value;
-      const l = document.createElement('div');
-      l.className = 'l';
-      l.textContent = label;
-      box.append(n, l);
-      host.appendChild(box);
+    if (!values.length) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const W = 100;
+    const H = 40;
+    const pad = 4;
+    const min = Math.min.apply(null, values);
+    const max = Math.max.apply(null, values);
+    const span = max - min || 1;
+    const x = (i) => (values.length === 1 ? W / 2 : pad + (i * (W - pad * 2)) / (values.length - 1));
+    const y = (v) => H - pad - ((v - min) / span) * (H - pad * 2);
+
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('preserveAspectRatio', 'none');
+
+    const defs = document.createElementNS(NS, 'defs');
+    const grad = document.createElementNS(NS, 'linearGradient');
+    grad.setAttribute('id', 'sparkFill');
+    grad.setAttribute('x1', '0');
+    grad.setAttribute('y1', '0');
+    grad.setAttribute('x2', '0');
+    grad.setAttribute('y2', '1');
+    const s1 = document.createElementNS(NS, 'stop');
+    s1.setAttribute('offset', '0%');
+    s1.setAttribute('stop-color', 'rgba(255,138,31,0.26)');
+    const s2 = document.createElementNS(NS, 'stop');
+    s2.setAttribute('offset', '100%');
+    s2.setAttribute('stop-color', 'rgba(255,138,31,0)');
+    grad.append(s1, s2);
+    defs.appendChild(grad);
+    svg.appendChild(defs);
+
+    const line = values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(2)},${y(v).toFixed(2)}`).join(' ');
+    const area = document.createElementNS(NS, 'path');
+    area.setAttribute('d', `${line} L${x(values.length - 1).toFixed(2)},${H} L${x(0).toFixed(2)},${H} Z`);
+    area.setAttribute('fill', 'url(#sparkFill)');
+    svg.appendChild(area);
+
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', line);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#FF8A1F');
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.appendChild(path);
+
+    const dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('cx', String(x(0)));
+    dot.setAttribute('cy', String(y(values[0])));
+    dot.setAttribute('r', '2.6');
+    dot.setAttribute('fill', '#FF8A1F');
+    svg.appendChild(dot);
+
+    host.appendChild(svg);
+  }
+
+  function renderHero(rows) {
+    const ids = new Set(rows.map((r) => r.id));
+    const entries = state.data.entries.filter((e) => ids.has(e.memberId));
+    const total = rows.reduce((sum, r) => sum + r.points, 0);
+
+    const today = todayISO();
+    const week = [];
+    for (let i = 6; i >= 0; i -= 1) week.push(isoShift(today, -i));
+    const weekSet = new Set(week);
+    const prevSet = new Set(week.map((d) => isoShift(d, -7)));
+    const sumOf = (set) =>
+      entries.filter((e) => set.has(e.date)).reduce((sum, e) => sum + e.points, 0);
+    const weekPts = sumOf(weekSet);
+    const prevPts = sumOf(prevSet);
+
+    const monthKeyNow = monthKey(today);
+    const monthMoves = entries.filter((e) => monthKey(e.date) === monthKeyNow).length;
+
+    const totalEl = $('heroTotal');
+    if (totalEl) countUp(totalEl, total, 80, (v) => nf.format(v));
+
+    const delta = $('heroDelta');
+    if (delta) {
+      if (weekPts === 0) {
+        delta.hidden = true;
+      } else {
+        delta.hidden = false;
+        delta.className = 'delta-pill ' + (weekPts > 0 ? 'plus' : 'minus');
+        delta.textContent = `${signed(weekPts)} في 7 أيام`;
+      }
+    }
+
+    // خط صغير لآخر 7 أيام: من رصيد بداية الأسبوع لحد النهارده
+    const start = total - weekPts;
+    const line = [start];
+    let running = start;
+    week.forEach((d) => {
+      running += entries.filter((e) => e.date === d).reduce((sum, e) => sum + e.points, 0);
+      line.push(running);
     });
+    if ($('heroSpark')) drawSpark($('heroSpark'), line.slice().reverse());
+
+    if ($('heroMembers')) $('heroMembers').textContent = nf.format(rows.length);
+    if ($('heroMonth')) $('heroMonth').textContent = nf.format(monthMoves);
+    if (prevPts === 0 && weekPts === 0 && delta) delta.hidden = true;
   }
 
   function renderTeam() {
     if (!state.data) return;
     const members = activeMembers();
     const rows = rankRows(state.data.entries);
-    renderStats(rows);
-    renderRank($('rankList'), rows, (row) => openMember(row.id), { showLast: true });
+    renderHero(rows);
+    renderRank($('rankList'), rows, (row) => openMember(row.id), {
+      showLast: true,
+      peak: rows.length ? Math.max(1, rows[0].points) : 1,
+    });
     $('rankList').hidden = rows.length === 0;
     $('teamEmpty').hidden = rows.length > 0;
-
-    const total = rows.reduce((sum, r) => sum + r.points, 0);
-    let stamp = '';
-    try {
-      stamp = clockFmt.format(new Date(state.data.updatedAt || Date.now()));
-    } catch (err) {
-      stamp = '';
-    }
-    if ($('teamFoot')) {
-      $('teamFoot').textContent = members.length
-        ? 'دوس على أي عضو تشوف بروفايله وكل حركاته.'
-        : '';
-    }
-    $('teamLead').textContent = members.length
-      ? `${signed(total)} نقطة للفريق${stamp ? ` · آخر تحديث ${stamp}` : ''}`
-      : 'لسه مفيش أعضاء.';
   }
 
   /* ------------------------------ المؤشرات ------------------------------ */
@@ -407,7 +505,7 @@
         nm.textContent = m.name;
 
         const val = document.createElement('span');
-        val.className = 'val';
+        val.className = 'val ' + ptsClass(scopeTotals.get(m.id) || 0);
         val.textContent = signed(scopeTotals.get(m.id) || 0);
 
         b.append(dot, nm, val);
@@ -429,7 +527,7 @@
     });
 
     $('chartDelta').textContent = `${nf.format(entriesCount)} حركة`;
-    if ($('chartTotal')) $('chartTotal').textContent = signed(scopeTotal);
+    if ($('chartTotal')) $('chartTotal').textContent = nf.format(scopeTotal);
 
     const target = Number(state.data.target || 0);
     const ringCard = document.querySelector('.ring-card');
@@ -492,7 +590,7 @@
     if (nums) {
       nums.textContent = '';
       const rowsData = [
-        ['إجمالي الفترة', signed(scopeTotal)],
+        ['إجمالي الفترة', nf.format(scopeTotal)],
         ['أعلى عضو', top && top.v ? top.name : '—'],
         ['عدد الحركات', nf.format(entriesCount)],
       ];
@@ -623,7 +721,7 @@
     (state.data.reasons || []).forEach((r) => {
       const opt = document.createElement('option');
       opt.value = r.id;
-      opt.textContent = r.custom ? 'مخصص' : `${r.label} · ${signed(r.points)}`;
+      opt.textContent = r.custom ? 'مخصص' : `${r.label} · \u200E${signed(r.points)}\u200E`;
       if (r.id === selectedId) opt.selected = true;
       select.appendChild(opt);
     });
@@ -731,7 +829,7 @@
     const stats = document.createElement('div');
     stats.className = 'p-stats';
     [
-      [signed(row.points), 'إجمالي النقاط'],
+      [nf.format(row.points), 'إجمالي النقاط'],
       [rank ? String(rank) : '—', 'الترتيب'],
       [nf.format(entries.length), 'حركة'],
     ].forEach(([value, label]) => {
@@ -1172,8 +1270,21 @@
     window.scrollTo(0, 0);
   }
 
+  function updateHeadSub() {
+    const sub = $('headSub');
+    if (!sub || !state.data) return;
+    let stamp = '';
+    try {
+      stamp = clockFmt.format(new Date(state.data.updatedAt || Date.now()));
+    } catch (err) {
+      stamp = '';
+    }
+    sub.textContent = stamp ? `آخر تحديث ${stamp}` : 'النقاط والتقييم';
+  }
+
   function afterData() {
     buildColors();
+    updateHeadSub();
     $('errBanner').hidden = true;
     renderTeam();
     renderKpi();
@@ -1205,7 +1316,8 @@
     } catch (err) {
       $('errBanner').hidden = false;
       $('errText').textContent = err.message || 'مش قادر أحمّل البيانات.';
-      $('teamLead').textContent = 'مش قادر أحمّل البيانات.';
+      const lead = $('headSub');
+      if (lead) lead.textContent = 'مش قادر أحمّل البيانات.';
     }
   }
 

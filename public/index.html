@@ -7,30 +7,67 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>فريق سوني · النقاط</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0A0A'/%3E%3Cpath d='M14 44 L26 30 L36 38 L50 18' fill='none' stroke='%23FF8A1F' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="css/app.css?v=7" />
+    <link rel="stylesheet" href="css/app.css?v=11" />
   </head>
   <body>
     <header class="topbar">
       <div class="topbar-row">
-        <div class="mark" aria-hidden="true">س</div>
-        <div class="brand">
-          <strong>فريق سوني</strong>
-          <span>النقاط والتقييم</span>
+        <div class="brand-block">
+          <div class="mark" aria-hidden="true">س</div>
+          <div class="brand">
+            <strong>فريق سوني</strong>
+            <span id="headSub">بيتحمّل…</span>
+          </div>
         </div>
-        <button type="button" class="chip-admin" id="adminChip" hidden>مدير</button>
-        <button type="button" class="icon-btn" id="loginBtn" aria-label="دخول المدير" title="دخول المدير">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="5" y="11" width="14" height="9" rx="2.2" />
-            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-          </svg>
-        </button>
+        <div class="head-actions">
+          <button type="button" class="chip-admin" id="adminChip" hidden>مدير</button>
+          <button type="button" class="icon-btn" id="loginBtn" aria-label="دخول المدير" title="دخول المدير">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="2.2" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+          </button>
+        </div>
       </div>
-      <nav class="pills" id="navPills" aria-label="أقسام الموقع">
-        <button type="button" class="pill on" data-view="team">الفريق</button>
-        <button type="button" class="pill" data-view="kpi">المؤشرات</button>
-        <button type="button" class="pill" data-view="activity">النشاط</button>
-        <button type="button" class="pill" data-view="points">النقاط</button>
-        <button type="button" class="pill" data-view="admin" id="adminPill" hidden>الإدارة</button>
+      <nav class="nav-capsule" id="navPills" aria-label="أقسام الموقع">
+        <button type="button" class="pill on" data-view="team" title="الفريق">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15.5 19v-1.4a3.5 3.5 0 0 0-3.5-3.5H7a3.5 3.5 0 0 0-3.5 3.5V19" />
+            <circle cx="9.5" cy="7.6" r="3.1" />
+            <path d="M20.5 19v-1.3a3.3 3.3 0 0 0-2.6-3.2M15.2 5.1a3.1 3.1 0 0 1 0 5.5" />
+          </svg>
+          <span>الفريق</span>
+        </button>
+        <button type="button" class="pill" data-view="kpi" title="المؤشرات">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19h16" />
+            <path d="M6.5 15.5l4-5 3 2.6 4.5-6" />
+          </svg>
+          <span>مؤشرات</span>
+        </button>
+        <button type="button" class="pill" data-view="activity" title="النشاط">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12h3.6l2-5 3 10 2.4-6 1.8 3H21" />
+          </svg>
+          <span>نشاط</span>
+        </button>
+        <button type="button" class="pill" data-view="points" title="النقاط">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 6.5h11M9 12h11M9 17.5h11" />
+            <circle cx="4.6" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
+            <circle cx="4.6" cy="12" r="1.3" fill="currentColor" stroke="none" />
+            <circle cx="4.6" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
+          </svg>
+          <span>نقاط</span>
+        </button>
+        <button type="button" class="pill" data-view="admin" id="adminPill" title="الإدارة" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 8h9M18 8h2M4 16h4M12 16h8" />
+            <circle cx="15.5" cy="8" r="2.1" />
+            <circle cx="9.5" cy="16" r="2.1" />
+          </svg>
+          <span>إدارة</span>
+        </button>
       </nav>
     </header>
 
@@ -42,32 +79,39 @@
 
       <!-- ============================ الفريق ============================ -->
       <section class="view" id="view-team">
-        <h1 class="title">أهلاً بيك في <span class="accent">فريق سوني</span></h1>
-        <p class="meta" id="teamLead">بيتحمّل…</p>
-        <div class="stats" id="teamStats"></div>
+        <article class="card hero" id="heroCard">
+          <div class="hero-cap">إجمالي نقاط الفريق</div>
+          <div class="hero-top">
+            <div class="hero-num"><span id="heroTotal">0</span><small>نقطة</small></div>
+            <span class="delta-pill" id="heroDelta" hidden></span>
+          </div>
+          <div class="hero-spark" id="heroSpark" aria-hidden="true"></div>
+          <div class="hero-sub">
+            <div><b id="heroMembers">0</b><span>عضو</span></div>
+            <div><b id="heroMonth">0</b><span>حركة هذا الشهر</span></div>
+          </div>
+        </article>
         <h2 class="sec">ترتيب الفريق</h2>
-        <ol class="rank" id="rankList"></ol>
-        <p class="empty" id="teamEmpty" hidden>لسه مفيش حد في الفريق. ضيف الأعضاء من الإدارة وهتلاقيهم هنا بالترتيب.</p>
-        <p class="foot" id="teamFoot"></p>
+        <ol class="rank card list-card" id="rankList"></ol>
+        <p class="empty card" id="teamEmpty" hidden>لسه مفيش حد في الفريق. ضيف الأعضاء من الإدارة وهتلاقيهم هنا بالترتيب.</p>
       </section>
 
       <!-- =========================== المؤشرات =========================== -->
       <section class="view" id="view-kpi" hidden>
         <h1 class="title">المؤشرات</h1>
-        <p class="meta" id="kpiLead">نقاط الفريق مع الوقت</p>
         <div class="chips" id="monthChips"></div>
-        <div class="seg" id="modeSeg" role="group" aria-label="طريقة العرض">
-          <button type="button" data-mode="cumulative" class="on">تراكمي</button>
-          <button type="button" data-mode="daily">كل يوم</button>
-        </div>
         <article class="card chart-card">
           <div class="card-head">
             <h2>نقاط الفريق</h2>
-            <span class="delta" id="chartDelta"></span>
+            <div class="seg" id="modeSeg" role="group" aria-label="طريقة العرض">
+              <button type="button" data-mode="cumulative" class="on">تراكمي</button>
+              <button type="button" data-mode="daily">كل يوم</button>
+            </div>
           </div>
           <div class="chart-total" id="chartTotal">—</div>
+          <span class="delta" id="chartDelta"></span>
           <div class="chart" id="chartHost" role="img" aria-label="تطوّر نقاط الفريق"></div>
-          <p class="empty" id="kpiEmpty" hidden>مفيش نقاط في الفترة دي. جرّب «كل الشهور»، أو سجّل أول حركة من الإدارة.</p>
+          <p class="empty card" id="kpiEmpty" hidden>مفيش نقاط في الفترة دي. جرّب «كل الشهور»، أو سجّل أول حركة من الإدارة.</p>
           <div class="legend" id="legend"></div>
           <p class="hint" id="chartHint"></p>
         </article>
@@ -77,7 +121,7 @@
             <div class="ring-wrap" id="kpiRing"></div>
           </article>
           <article class="card">
-            <h2 class="card-title">أرقام الشهر</h2>
+            <h2 class="card-title">أرقام الفترة</h2>
             <div class="kv" id="kpiNumbers"></div>
           </article>
         </div>
@@ -87,15 +131,15 @@
       <section class="view" id="view-activity" hidden>
         <h1 class="title">النشاط</h1>
         <p class="meta">كل حركة اتسجلت، الأحدث الأول.</p>
-        <ul class="feed" id="feed"></ul>
-        <p class="empty" id="feedEmpty" hidden>لسه مفيش حركات. أول ما حد ياخد أو يخسر نقاط، هتلاقي كل حركة هنا بتفاصيلها.</p>
+        <ul class="feed card list-card" id="feed"></ul>
+        <p class="empty card" id="feedEmpty" hidden>لسه مفيش حركات. أول ما حد ياخد أو يخسر نقاط، هتلاقي كل حركة هنا بتفاصيلها.</p>
       </section>
 
       <!-- ============================ النقاط ============================ -->
       <section class="view" id="view-points" hidden>
         <h1 class="title">النقاط</h1>
         <p class="meta">دي النقاط اللي بتتحسب لكل بند.</p>
-        <ul class="points" id="pointsList"></ul>
+        <ul class="points card list-card" id="pointsList"></ul>
         <p class="foot">«مخصص» المدير هو اللي بيحدد نقاطه، ولازم يكتب السبب.</p>
       </section>
 
@@ -143,7 +187,7 @@
         </form>
 
         <h2 class="sec">بروفايلات الأعضاء</h2>
-        <ul class="people" id="memberList"></ul>
+        <ul class="people card list-card" id="memberList"></ul>
         <form class="inline" id="addMemberForm">
           <input id="newMemberName" type="text" maxlength="60" placeholder="اسم عضو جديد" />
           <button class="btn tiny" type="submit">إضافة</button>
@@ -304,9 +348,9 @@
 
     <div class="toast" id="toast" hidden></div>
 
-    <script src="js/site-config.js?v=7" defer></script>
-    <script src="js/api.js?v=7" defer></script>
-    <script src="js/charts.js?v=7" defer></script>
-    <script src="js/app.js?v=7" defer></script>
+    <script src="js/site-config.js?v=11" defer></script>
+    <script src="js/api.js?v=11" defer></script>
+    <script src="js/charts.js?v=11" defer></script>
+    <script src="js/app.js?v=11" defer></script>
   </body>
 </html>

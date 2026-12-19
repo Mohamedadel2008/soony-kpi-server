@@ -11,10 +11,10 @@
   const NS = 'http://www.w3.org/2000/svg';
   const nf = new Intl.NumberFormat('en-US');
   const LIGHT = () => document.documentElement.dataset.theme === 'light';
-  const MUTED_DARK = 'rgba(255,243,224,0.55)';
-  const GRID_DARK = 'rgba(255,243,224,0.10)';
-  const MUTED_LIGHT = 'rgba(20,17,24,0.55)';
-  const GRID_LIGHT = 'rgba(20,17,24,0.10)';
+  const MUTED_DARK = 'rgba(148,138,130,0.95)';
+  const GRID_DARK = 'rgba(255,255,255,0.07)';
+  const MUTED_LIGHT = 'rgba(114,106,128,0.95)';
+  const GRID_LIGHT = 'rgba(20,17,24,0.08)';
 
   function el(name, attrs) {
     const node = document.createElementNS(NS, name);
@@ -58,8 +58,8 @@
     if (!dates.length || !series.length) return;
 
     const W = Math.max(280, host.clientWidth || 340);
-    const H = options.height || 230;
-    const padTop = 20;
+    const H = options.height || 200;
+    const padTop = 16;
     const padBottom = 26;
     const padLeft = 26;
     const padRight = 34;
@@ -110,9 +110,9 @@
           x2: padLeft + plotW,
           y1: gy,
           y2: gy,
-          stroke: zero ? 'rgba(255,243,224,0.22)' : GRID,
+          stroke: zero ? 'rgba(255,255,255,0.16)' : GRID,
           'stroke-width': zero ? 1.2 : 1,
-          'stroke-dasharray': zero ? null : '3 5',
+          'stroke-dasharray': zero ? null : '2 6',
         })
       );
       svg.appendChild(
@@ -120,7 +120,7 @@
           x: W - padRight + 8,
           y: gy + 3.5,
           fill: MUTED,
-          'font-size': '10.5',
+          'font-size': '11',
           'font-weight': '500',
           'text-anchor': 'start',
           direction: 'ltr',
@@ -143,7 +143,7 @@
           x: px,
           y: H - 8,
           fill: MUTED,
-          'font-size': '10.5',
+          'font-size': '11',
           'font-weight': '500',
           'text-anchor': 'middle',
           direction: 'ltr',
@@ -314,7 +314,7 @@
                 x: bx + barW / 2,
                 y: v >= 0 ? y(v) - 6 : y(v) + 13,
                 fill: v ? (v > 0 ? '#F7B928' : '#FF5C33') : MUTED,
-                'font-size': '10.5',
+                'font-size': '11',
                 'font-weight': '700',
                 'text-anchor': 'middle',
                 direction: 'ltr',
