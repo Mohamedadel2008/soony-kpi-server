@@ -230,7 +230,7 @@
 
       if (highlight) {
         const s = series.find((item) => item.id === highlight);
-        if (s) {
+        if (s && s.values[n - 1] !== 0) {
           const v = s.values[n - 1];
           const text = (v > 0 ? '+' : '') + nf.format(v);
           const lx = Math.min(Math.max(x(n - 1), padLeft + 20), padLeft + plotW - 6);
