@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>فريق سوني · النقاط</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0A0A'/%3E%3Cpath d='M14 44 L26 30 L36 38 L50 18' fill='none' stroke='%23FF8A1F' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="css/app.css?v=2" />
+    <link rel="stylesheet" href="css/app.css?v=3" />
   </head>
   <body>
     <header class="bar">
@@ -34,9 +34,9 @@
 
       <!-- ============================ الفريق ============================ -->
       <section class="view" id="view-team">
-        <p class="lead" id="teamLead">بيتحمّل…</p>
+        <div class="live"><span class="pulse" aria-hidden="true"></span><span id="teamLead">بيتحمّل…</span></div>
         <ol class="rank" id="rankList"></ol>
-        <p class="empty" id="teamEmpty" hidden>مفيش أعضاء لسه. ضيفهم من الإدارة.</p>
+        <p class="empty" id="teamEmpty" hidden>لسه مفيش حد في الفريق. ضيف الأعضاء من الإدارة وهتلاقيهم هنا بالترتيب.</p>
         <p class="more"><button type="button" class="link" id="toPoints">إزاي بتتحسب النقاط؟</button></p>
       </section>
 
@@ -48,18 +48,18 @@
           <button type="button" data-mode="daily">كل يوم</button>
         </div>
         <div class="chart" id="chartHost" role="img" aria-label="تطوّر نقاط الفريق"></div>
-        <p class="empty" id="kpiEmpty" hidden>لسه مفيش نقاط في الفترة دي.</p>
+        <p class="empty" id="kpiEmpty" hidden>مفيش نقاط في الفترة دي. جرّب «كل الشهور»، أو سجّل أول حركة من الإدارة.</p>
         <p class="hint" id="chartHint"></p>
         <div class="legend" id="legend"></div>
         <h2 class="sec" id="monthTitle">نقاط الشهر</h2>
         <ol class="rank" id="monthList"></ol>
-        <p class="empty" id="monthEmpty" hidden>مفيش نقاط مسجّلة في الشهر ده.</p>
+        <p class="empty" id="monthEmpty" hidden>الشهر ده لسه فاضي من النقاط.</p>
       </section>
 
       <!-- ============================ النشاط ============================ -->
       <section class="view" id="view-activity" hidden>
         <ul class="feed" id="feed"></ul>
-        <p class="empty" id="feedEmpty" hidden>لسه مفيش حركات مسجّلة.</p>
+        <p class="empty" id="feedEmpty" hidden>لسه مفيش حركات. أول ما حد ياخد أو يخسر نقاط، هتلاقي كل حركة هنا بتفاصيلها.</p>
       </section>
 
       <!-- ============================ النقاط ============================ -->
@@ -252,9 +252,9 @@
 
     <div class="toast" id="toast" hidden></div>
 
-    <script src="js/site-config.js?v=2" defer></script>
-    <script src="js/api.js?v=2" defer></script>
-    <script src="js/charts.js?v=2" defer></script>
-    <script src="js/app.js?v=2" defer></script>
+    <script src="js/site-config.js?v=3" defer></script>
+    <script src="js/api.js?v=3" defer></script>
+    <script src="js/charts.js?v=3" defer></script>
+    <script src="js/app.js?v=3" defer></script>
   </body>
 </html>

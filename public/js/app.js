@@ -18,6 +18,7 @@
     month: 'all',
     mode: 'cumulative',
     highlight: null,
+    freshId: null,
   };
 
   /* ------------------------------ أدوات صغيرة ------------------------------ */
@@ -101,6 +102,29 @@
     return map;
   }
 
+  const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const clockFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
+
+  /** عدّاد بيطلع من صفر للرقم — بيتقفل لو المستخدم طالب تقليل الحركة. */
+  function countUp(el, value, delay) {
+    if (reduceMotion || !el) {
+      el.textContent = signed(value);
+      return;
+    }
+    const start = performance.now() + (delay || 0);
+    const duration = 620;
+    const from = 0;
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    function frame(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      el.textContent = signed(Math.round(from + (value - from) * ease(t)));
+      if (t < 1) requestAnimationFrame(frame);
+      else el.textContent = signed(value);
+    }
+    el.textContent = signed(from);
+    requestAnimationFrame(frame);
+  }
+
   function toast(message) {
     const t = $('toast');
     t.textContent = message;
@@ -128,6 +152,8 @@
     const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.points)));
     rows.forEach((row, i) => {
       const li = document.createElement('li');
+      li.className = 'rise' + (i === 0 ? ' top' : '');
+      li.style.setProperty('--i', String(Math.min(i, 10)));
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -151,6 +177,7 @@
       const pts = document.createElement('span');
       pts.className = 'pts ' + ptsClass(row.points);
       pts.textContent = signed(row.points);
+      countUp(pts, row.points, 120 + i * 55);
 
       btn.append(no, nm, pts);
       if (onTap) btn.addEventListener('click', () => onTap(row));
@@ -161,6 +188,7 @@
       const pct = Math.round((Math.abs(row.points) / maxAbs) * 100);
       fill.style.width = row.points === 0 ? '0%' : Math.max(3, pct) + '%';
       fill.style.background = row.color;
+      fill.style.setProperty('--i', String(Math.min(i, 10)));
       bar.appendChild(fill);
 
       li.append(btn, bar);
@@ -196,8 +224,14 @@
 
     const last = state.data.entries.reduce((acc, e) => (!acc || e.date > acc ? e.date : acc), null);
     const total = rows.reduce((sum, r) => sum + r.points, 0);
+    let stamp = '';
+    try {
+      stamp = clockFmt.format(new Date(state.data.updatedAt || Date.now()));
+    } catch (err) {
+      stamp = '';
+    }
     $('teamLead').textContent = members.length
-      ? `${nf.format(members.length)} أعضاء · ${signed(total)} نقطة · آخر تسجيل ${last ? dayLabel(last) : '—'}`
+      ? `${nf.format(members.length)} أعضاء · ${signed(total)} نقطة${stamp ? ` · اتحدّث ${stamp}` : ''}`
       : 'لسه مفيش أعضاء.';
   }
 
@@ -342,12 +376,13 @@
       return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
     });
 
-    entries.forEach((e) => {
+    entries.forEach((e, index) => {
       const m = memberById(e.memberId);
       if (!m) return;
 
       const li = document.createElement('li');
-      li.className = 'item';
+      li.className = 'item rise' + (state.freshId === e.id ? ' fresh' : '');
+      li.style.setProperty('--i', String(Math.min(index, 9)));
 
       const top = document.createElement('div');
       top.className = 'item-top';
@@ -401,8 +436,10 @@
     if (!state.data) return;
     const list = $('pointsList');
     list.textContent = '';
-    (state.data.reasons || []).forEach((r) => {
+    (state.data.reasons || []).forEach((r, index) => {
       const li = document.createElement('li');
+      li.className = 'rise';
+      li.style.setProperty('--i', String(Math.min(index, 12)));
       const name = document.createElement('span');
       name.textContent = r.label;
       const val = document.createElement('span');
@@ -549,6 +586,7 @@
     const num = document.createElement('strong');
     num.className = 'mt-num ' + ptsClass(total);
     num.textContent = signed(total);
+    countUp(num, total, 60);
     const caption = document.createElement('span');
     caption.className = 'mt-cap';
     caption.textContent = entries.length ? `${nf.format(entries.length)} حركة مسجّلة` : 'مفيش حركات لسه';
@@ -640,6 +678,7 @@
 
     const btn = $('saveBtn');
     btn.disabled = true;
+    const before = new Set(state.data.entries.map((e) => e.id));
     try {
       const snapshot = await window.API.addEntry({
         memberId,
@@ -648,7 +687,15 @@
         date,
         note,
       });
+      const added = snapshot.entries.find((e) => !before.has(e.id));
+      state.freshId = added ? added.id : null;
       await afterMutation(snapshot);
+      if (state.freshId) {
+        const freshId = state.freshId;
+        setTimeout(() => {
+          if (state.freshId === freshId) state.freshId = null;
+        }, 1600);
+      }
       const m = memberById(memberId);
       toast(`اتسجلت ${signed(custom ? points : reason.points)} لـ ${m ? m.name : ''}`);
       $('fNote').value = '';

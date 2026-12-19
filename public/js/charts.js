@@ -31,6 +31,8 @@
     return node;
   }
 
+  const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   function niceStep(target) {
     if (!(target > 0)) return 1;
     const magnitude = Math.pow(10, Math.floor(Math.log10(target)));
@@ -54,7 +56,7 @@
     const H = options.height || 230;
     const padTop = 20;
     const padBottom = 26;
-    const padLeft = 12;
+    const padLeft = 26;
     const padRight = 34;
     const plotW = W - padLeft - padRight;
     const plotH = H - padTop - padBottom;
@@ -158,23 +160,70 @@
           if (i === 0) d += `M ${px.toFixed(2)} ${pv.toFixed(2)}`;
           else d += ` L ${px.toFixed(2)} ${y(s.values[i - 1]).toFixed(2)} L ${px.toFixed(2)} ${pv.toFixed(2)}`;
         }
+
+        if (highlight === s.id) {
+          plot.appendChild(
+            el('path', {
+              d,
+              fill: 'none',
+              stroke: s.color,
+              'stroke-width': 11,
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round',
+              opacity: 0.14,
+            })
+          );
+        }
+
+        const pathEl = el('path', {
+          d,
+          fill: 'none',
+          stroke: s.color,
+          'stroke-width': dim ? 2 : highlight === s.id ? 3.4 : 2.4,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+          opacity: dim ? 0.16 : 1,
+        });
+        plot.appendChild(pathEl);
+
+        if (!reduceMotion && options.animate !== false && !dim) {
+          try {
+            const length = pathEl.getTotalLength();
+            if (length) {
+              pathEl.style.strokeDasharray = String(length);
+              pathEl.style.strokeDashoffset = String(length);
+              pathEl.style.transition = 'stroke-dashoffset 0.75s cubic-bezier(0.22, 0.61, 0.36, 1)';
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  pathEl.style.strokeDashoffset = '0';
+                });
+              });
+            }
+          } catch (err) {
+            /* ignore */
+          }
+        }
+
+        const ax = x(n - 1);
+        const ay = y(s.values[n - 1]);
         plot.appendChild(
           el('path', {
-            d,
+            d: `M ${(ax - 9).toFixed(2)} ${(ay - 4).toFixed(2)} L ${(ax - 2).toFixed(2)} ${ay.toFixed(2)} L ${(ax - 9).toFixed(2)} ${(ay + 4).toFixed(2)}`,
             fill: 'none',
             stroke: s.color,
-            'stroke-width': dim ? 2 : highlight === s.id ? 3.4 : 2.4,
+            'stroke-width': 2,
             'stroke-linecap': 'round',
             'stroke-linejoin': 'round',
-            opacity: dim ? 0.16 : 1,
+            opacity: dim ? 0.16 : 0.9,
           })
         );
+
         const showDots = !highlight || highlight === s.id;
         if (showDots) {
           for (let i = 0; i < n; i += 1) {
-            plot.appendChild(
-              el('circle', { cx: x(i), cy: y(s.values[i]), r: 3, fill: s.color, opacity: dim ? 0.16 : 1 })
-            );
+            const dot = el('circle', { cx: x(i), cy: y(s.values[i]), r: 3, fill: s.color, opacity: dim ? 0.16 : 1 });
+            if (highlight === s.id) dot.setAttribute('class', 'dot-pop');
+            plot.appendChild(dot);
           }
         }
       });
@@ -218,6 +267,8 @@
                 height: Math.max(2, Math.abs(y(v) - zeroY)),
                 rx: Math.min(3, barW / 2),
                 fill: s.color,
+                class: reduceMotion ? null : v >= 0 ? 'bar-up' : 'bar-down',
+                style: reduceMotion ? null : `animation-delay:${Math.min(i * 30, 300)}ms`,
               })
             );
           }
