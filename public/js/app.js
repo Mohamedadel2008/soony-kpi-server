@@ -833,26 +833,26 @@
 
   function shrinkImage(file) {
     return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        const size = 400;
-        const scale = Math.max(size / img.width, size / img.height);
-        const w = Math.round(img.width * scale);
-        const h = Math.round(img.height * scale);
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-        URL.revokeObjectURL(url);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const size = 400;
+          const scale = Math.max(size / img.width, size / img.height);
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = () => reject(new Error('الصورة مش مقروءة. جرّب صورة تانية.'));
+        img.src = String(reader.result);
       };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('الصورة مش مقروءة. جرّب صورة تانية.'));
-      };
-      img.src = url;
+      reader.onerror = () => reject(new Error('مش قادر أقرا الملف.'));
+      reader.readAsDataURL(file);
     });
   }
 
@@ -1104,6 +1104,7 @@
       $('loginPw').value = '';
       $('loginBtn').hidden = true;
       $('adminChip').hidden = false;
+      $('adminPill').hidden = false;
       closeSheet('loginSheet');
       toast('أهلاً بيك');
       renderActivity();
@@ -1115,6 +1116,7 @@
   }
 
   async function logout() {
+    if ($('adminPill')) $('adminPill').hidden = true;
     try {
       await window.API.logout();
     } catch (err) {

@@ -299,9 +299,8 @@ button { cursor: pointer; }
   min-width: 42px;
   text-align: left;
 }
-.pts.pos, .item-pts.pos, .m-pts.pos { color: var(--gold); }
-.pts.neg, .item-pts.neg, .m-pts.neg { color: var(--red); }
-.pts.zero, .item-pts.zero, .m-pts.zero { color: var(--muted); }
+.pts.plus, .item-pts.plus, .m-pts.plus { color: var(--gold); }
+.pts.minus, .item-pts.minus, .m-pts.minus { color: var(--red); }
 
 /* ------------------------------ النشاط ------------------------------ */
 
@@ -351,8 +350,8 @@ button { cursor: pointer; }
   font-size: var(--fs-meta);
 }
 .points .pt-val { font-weight: 800; font-size: var(--fs-body); direction: ltr; unicode-bidi: isolate; }
-.points .pt-val.pos { color: var(--gold); }
-.points .pt-val.neg { color: var(--red); }
+.points .pt-val.plus { color: var(--gold); }
+.points .pt-val.minus { color: var(--red); }
 
 /* ------------------------------ الفورم ------------------------------ */
 
