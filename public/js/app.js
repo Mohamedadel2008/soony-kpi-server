@@ -16,6 +16,42 @@
   const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const PALETTE = ['#FF8A1F', '#F5A623', '#F7B928', '#E8610A', '#FFD27A', '#C46A12', '#E97612'];
   const nf = new Intl.NumberFormat('en-US');
+
+  /* ------------------------------ السبلاش ------------------------------ */
+  /* ثانية واحدة من أول رسم، وبعدها بيطلع بحركة قصيرة: الشعار بينزل مكانه في الهيدر
+     والمحتوى بيبان. لو البيانات لسه مجتش، الصفحة بتظهر بحالة تحميل خفيفة. */
+  function initSplash() {
+    const splash = $('splash');
+    if (!splash) return;
+    const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    let done = false;
+    const hide = () => {
+      if (done) return;
+      done = true;
+      const orb = splash.querySelector('.splash-orb');
+      const target = document.querySelector('img.mark');
+      if (orb && target && !reduce) {
+        const a = orb.getBoundingClientRect();
+        const b = target.getBoundingClientRect();
+        if (a.width && b.width) {
+          const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+          const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+          orb.style.transform =
+            'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + (b.width / a.width).toFixed(3) + ')';
+        }
+      }
+      splash.classList.add('is-out');
+      setTimeout(() => {
+        if (splash.parentNode) splash.parentNode.removeChild(splash);
+        document.body.classList.remove('is-booting');
+      }, reduce ? 210 : 290);
+    };
+    const paint = (performance.getEntriesByType('paint') || []).find((e) => e.name === 'first-paint');
+    const paintedAt = paint ? paint.startTime : performance.now();
+    const wait = Math.max(0, 1000 - (performance.now() - paintedAt));
+    setTimeout(hide, wait);
+    setTimeout(hide, wait + 1200); /* شبكة أمان */
+  }
   /* أصل الـ API: على نفس السيرفر بيبقى '' وعلى GitHub Pages بيبقى عنوان السيرفر،
      عشان الصور والملفات اللي جاية من الـ API تتحوّل لعنوان كامل. */
   const API_ROOT = (function () {
@@ -1485,6 +1521,7 @@
   }
 
   function afterData() {
+    document.body.classList.remove('is-loading');
     buildColors();
     updateHeadSub();
     $('errBanner').hidden = true;
@@ -1516,6 +1553,7 @@
       $('fDate').value = todayISO();
       afterData();
     } catch (err) {
+      document.body.classList.remove('is-loading');
       $('errBanner').hidden = false;
       $('errText').textContent = err.message || 'مش قادر أحمّل البيانات.';
       const lead = $('headSub');
@@ -1613,5 +1651,6 @@
   }
 
   wire();
+  initSplash();
   boot();
 })();
