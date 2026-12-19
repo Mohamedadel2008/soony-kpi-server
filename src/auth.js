@@ -7,14 +7,14 @@
  * - كل جلسة معاها CSRF token خاص بيها، بيتطلب في هيدر X-CSRF-Token
  *   على أي طلب بيغيّر حاجة (POST/PUT/PATCH/DELETE).
  * - الكوكي httpOnly + SameSite=Strict + Secure على HTTPS.
- * - الجلسة بتخلص بعد 12 ساعة، والخروج بيلغيها من السيرفر.
+ * - الجلسة بتخلص بعد ساعتين، والكوكي نفسه session-scoped: أول ما يقفل المتصفح تخلص.
  * - الدخول بيتقفل بعد 5 محاولات غلط من نفس العنوان في 15 دقيقة.
  */
 
 const crypto = require('crypto');
 
 const SESSION_COOKIE = 'kpi_session';
-const SESSION_HOURS = 12;
+const SESSION_HOURS = 2;
 const SESSION_MAX_AGE = SESSION_HOURS * 60 * 60;
 
 function nowIso() {
@@ -53,7 +53,6 @@ function sessionCookie(token, secure) {
     'Path=/',
     'HttpOnly',
     'SameSite=Strict',
-    `Max-Age=${SESSION_MAX_AGE}`,
   ];
   if (secure) parts.push('Secure');
   return parts.join('; ');
