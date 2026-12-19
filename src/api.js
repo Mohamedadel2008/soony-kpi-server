@@ -217,9 +217,11 @@ module.exports = function createApi(db) {
   });
 
   router.delete('/admin/members/:id', ...adminOnly, (req, res) => {
-    if (!dbm.deleteMember(db, req.params.id)) {
+    const member = dbm.getMember(db, req.params.id);
+    if (!member || !dbm.deleteMember(db, req.params.id)) {
       return res.status(404).json({ error: 'not_found', message: 'العضو مش موجود.' });
     }
+    removePhotoFile(member.photo);
     touch();
     res.json(Object.assign({ ok: true }, snapshot()));
   });
