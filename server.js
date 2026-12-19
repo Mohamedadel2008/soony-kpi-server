@@ -68,6 +68,10 @@ app.use(
     setHeaders(res, filePath) {
       if (filePath.endsWith('.woff2')) {
         res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+      } else if (/\.(css|js)$/.test(filePath)) {
+        // الملفات دي بتتغير مع كل تحديث، والرابط في index.html بياخد ?v=
+        // عشان المتصفح يجيب النسخة الجديدة على طول.
+        res.setHeader('Cache-Control', 'public, max-age=604800');
       }
     },
   })
