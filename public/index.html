@@ -48,6 +48,7 @@
         <h2 class="sec">ترتيب الفريق</h2>
         <ol class="rank" id="rankList"></ol>
         <p class="empty" id="teamEmpty" hidden>لسه مفيش حد في الفريق. ضيف الأعضاء من الإدارة وهتلاقيهم هنا بالترتيب.</p>
+        <p class="foot" id="teamFoot"></p>
       </section>
 
       <!-- =========================== المؤشرات =========================== -->
@@ -130,6 +131,15 @@
           </div>
           <p class="err" id="addErr" hidden></p>
           <button type="submit" class="btn primary wide" id="saveBtn">حفظ</button>
+        </form>
+
+        <form class="form card" id="targetForm" autocomplete="off">
+          <h2 class="card-title">هدف الشهر (اختياري)</h2>
+          <div class="field">
+            <label for="targetInput">لو حطيت رقم، الدايرة في المؤشرات هتقيس عليه. سيبها فاضية تختفي.</label>
+            <input id="targetInput" type="number" inputmode="numeric" min="0" max="100000" placeholder="مثال: 200" />
+          </div>
+          <button type="submit" class="btn ghost wide">حفظ الهدف</button>
         </form>
 
         <h2 class="sec">بروفايلات الأعضاء</h2>

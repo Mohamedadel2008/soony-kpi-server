@@ -32,6 +32,7 @@ module.exports = function createApi(db) {
       members: dbm.listMembers(db),
       entries: dbm.listEntries(db),
       reasons: publicReasons(),
+      target: Number(dbm.getSetting(db, 'month_target') || 0) || 0,
       updatedAt: dbm.getSetting(db, 'updated_at') || new Date().toISOString(),
     };
   }
@@ -284,6 +285,22 @@ module.exports = function createApi(db) {
     const session = auth.createSession(db, 'admin');
     res.setHeader('Set-Cookie', auth.sessionCookie(session.token, auth.isSecureRequest(req)));
     res.json({ ok: true, csrfToken: session.csrf });
+  });
+
+  /* ------------------------------ الإعدادات ------------------------------ */
+
+  router.post('/admin/settings', ...adminOnly, (req, res) => {
+    const body = req.body || {};
+    if (body.target !== undefined) {
+      const raw = body.target;
+      const value = raw === '' || raw === null ? 0 : Number(raw);
+      if (!Number.isFinite(value) || value < 0 || value > 100000) {
+        return bad(res, 'الهدف لازم يكون رقم من 0 لـ 100000.');
+      }
+      dbm.setSetting(db, 'month_target', String(Math.round(value)));
+    }
+    touch();
+    res.json(Object.assign({ ok: true }, snapshot()));
   });
 
   /* ----------------------- مسح البيانات التجريبية ----------------------- */

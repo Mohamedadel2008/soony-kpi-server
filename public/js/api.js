@@ -90,6 +90,7 @@
       members: members,
       entries: entries,
       reasons: reasons,
+      target: Number(payload.target || 0) || 0,
       viewer: payload.viewer || null,
     };
   }
@@ -181,6 +182,10 @@
     return payload;
   }
 
+  function saveTarget(target) {
+    return request('/admin/settings', { method: 'POST', body: { target } }).then(applySnapshot);
+  }
+
   function clearSample() {
     return request('/admin/clear-sample', { method: 'POST' }).then(applySnapshot);
   }
@@ -199,6 +204,7 @@
     memberProfile,
     deleteMember,
     changePassword,
+    saveTarget,
     clearSample,
     request,
     setCsrf,

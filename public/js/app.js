@@ -280,6 +280,11 @@
     } catch (err) {
       stamp = '';
     }
+    if ($('teamFoot')) {
+      $('teamFoot').textContent = members.length
+        ? 'دوس على أي عضو تشوف بروفايله وكل حركاته.'
+        : '';
+    }
     $('teamLead').textContent = members.length
       ? `${signed(total)} نقطة للفريق${stamp ? ` · آخر تحديث ${stamp}` : ''}`
       : 'لسه مفيش أعضاء.';
@@ -426,10 +431,15 @@
     $('chartDelta').textContent = `${nf.format(entriesCount)} حركة`;
     if ($('chartTotal')) $('chartTotal').textContent = signed(scopeTotal);
 
-    const target = Math.max(1, 150 * Math.max(1, members.length));
-    const pct = Math.max(0, Math.min(100, Math.round((scopeTotal / target) * 100)));
+    const target = Number(state.data.target || 0);
+    const ringCard = document.querySelector('.ring-card');
+    const hasTarget = target > 0;
+    if (ringCard) ringCard.hidden = !hasTarget;
+    const grid = document.querySelector('.grid2');
+    if (grid) grid.classList.toggle('single', !hasTarget);
+    const pct = hasTarget ? Math.max(0, Math.min(100, Math.round((scopeTotal / target) * 100))) : 0;
     const ring = $('kpiRing');
-    if (ring) {
+    if (ring && hasTarget) {
       ring.textContent = '';
       const size = 108;
       const stroke = 7;
@@ -680,6 +690,9 @@
       list.appendChild(li);
     });
     $('membersCount').textContent = `(${nf.format((state.data.members || []).length)})`;
+    if ($('targetInput') && document.activeElement !== $('targetInput')) {
+      $('targetInput').value = state.data.target ? String(state.data.target) : '';
+    }
 
     const hasSample =
       (state.data.members || []).some((m) => m.sample) || (state.data.entries || []).some((e) => e.sample);
@@ -1205,6 +1218,16 @@
       setTimeout(() => $('loginPw').focus(), 50);
     });
     $('retryBtn').addEventListener('click', boot);
+    $('targetForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      try {
+        state.data = await window.API.saveTarget($('targetInput').value);
+        afterData();
+        toast('اتحفظ الهدف');
+      } catch (err) {
+        if (!handleAuthError(err)) toast(err.message);
+      }
+    });
     $('profileForm').addEventListener('submit', saveProfile);
     $('pfDelete').addEventListener('click', deleteMemberFromProfile);
     $('pfPhoto').addEventListener('change', async (ev) => {
