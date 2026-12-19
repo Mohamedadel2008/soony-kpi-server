@@ -57,6 +57,20 @@
     d.setUTCDate(d.getUTCDate() - 1);
     return d.toISOString().slice(0, 10);
   }
+  function arNoun(n, forms) {
+    const abs = Math.abs(n);
+    if (abs === 1) return forms[0];
+    if (abs === 2) return forms[1];
+    if (abs >= 3 && abs <= 10) return forms[2];
+    return forms[3];
+  }
+  function memberNoun(n) {
+    return arNoun(n, ['عضو', 'عضوان', 'أعضاء', 'عضوًا']);
+  }
+  function moveNoun(n) {
+    return arNoun(n, ['حركة', 'حركتان', 'حركات', 'حركة']);
+  }
+
   function signed(n) {
     return (n > 0 ? '+' : '') + nf.format(n);
   }
@@ -372,6 +386,8 @@
 
     if ($('heroMembers')) $('heroMembers').textContent = nf.format(rows.length);
     if ($('heroMonth')) $('heroMonth').textContent = nf.format(monthMoves);
+    if ($('heroMembersLabel')) $('heroMembersLabel').textContent = memberNoun(rows.length);
+    if ($('heroMonthLabel')) $('heroMonthLabel').textContent = `${moveNoun(monthMoves)} هذا الشهر`;
     if (prevPts === 0 && weekPts === 0 && delta) delta.hidden = true;
   }
 
@@ -526,7 +542,7 @@
       if (!top || v > top.v) top = { name: m.name, v };
     });
 
-    $('chartDelta').textContent = `${nf.format(entriesCount)} حركة`;
+    $('chartDelta').textContent = `${nf.format(entriesCount)} ${moveNoun(entriesCount)}`;
     if ($('chartTotal')) $('chartTotal').textContent = nf.format(scopeTotal);
 
     const target = Number(state.data.target || 0);
@@ -831,7 +847,7 @@
     [
       [nf.format(row.points), 'إجمالي النقاط'],
       [rank ? String(rank) : '—', 'الترتيب'],
-      [nf.format(entries.length), 'حركة'],
+      [nf.format(entries.length), moveNoun(entries.length)],
     ].forEach(([value, label]) => {
       const box = document.createElement('div');
       const n = document.createElement('div');
