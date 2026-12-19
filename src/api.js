@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const auth = require('./auth');
 const dbm = require('./db');
+const periods = require('./periods');
 const { hashPassword, verifyPassword } = require('./password');
 const { getReason, isCustom, publicReasons, CUSTOM_ID } = require('./reasons');
 
@@ -27,12 +28,29 @@ module.exports = function createApi(db) {
 
   /* ------------------------------ قراءة ------------------------------ */
 
+  let lastRollover = 0;
+  function ensurePeriods(force) {
+    const now = Date.now();
+    if (!force && now - lastRollover < 30000) return;
+    lastRollover = now;
+    try {
+      periods.rollover(db);
+    } catch (err) {
+      console.warn('[periods] rollover failed', err && err.message);
+    }
+  }
+
   function snapshot() {
+    ensurePeriods(false);
+    const current = periods.currentPeriods();
     return {
       members: dbm.listMembers(db),
       entries: dbm.listEntries(db),
       reasons: publicReasons(),
       target: Number(dbm.getSetting(db, 'month_target') || 0) || 0,
+      currentMonth: current.month,
+      currentDay: current.day,
+      months: periods.listPeriods(db, 'month'),
       updatedAt: dbm.getSetting(db, 'updated_at') || new Date().toISOString(),
     };
   }
@@ -48,6 +66,26 @@ module.exports = function createApi(db) {
 
   router.get('/reasons', (req, res) => {
     res.json({ reasons: publicReasons() });
+  });
+
+  router.get('/periods', (req, res) => {
+    ensurePeriods(true);
+    res.json({
+      months: periods.listPeriods(db, 'month'),
+      days: periods.listPeriods(db, 'day'),
+      currentMonth: periods.currentPeriods().month,
+    });
+  });
+
+  router.get('/periods/:id', (req, res) => {
+    ensurePeriods(true);
+    const row = periods.getPeriod(db, String(req.params.id));
+    if (!row) return res.status(404).json({ error: 'not_found', message: 'الفترة مش موجودة.' });
+    const entries =
+      row.kind === 'month'
+        ? db.prepare("SELECT * FROM entries WHERE substr(entry_date, 1, 7) = ? ORDER BY entry_date DESC, created_at DESC").all(row.period)
+        : db.prepare('SELECT * FROM entries WHERE entry_date = ? ORDER BY created_at DESC').all(row.period);
+    res.json({ period: row, entries });
   });
 
   router.get('/data', (req, res) => {
@@ -94,6 +132,7 @@ module.exports = function createApi(db) {
 
   function touch() {
     dbm.setSetting(db, 'updated_at', new Date().toISOString());
+    ensurePeriods(true);
   }
 
   function validateEntry(body) {

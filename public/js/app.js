@@ -48,10 +48,14 @@
     const parts = key.split('-').map(Number);
     return `${MONTHS[parts[1] - 1]} ${parts[0]}`;
   }
+  const TZ = 'Africa/Cairo';
   function todayISO() {
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: TZ,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
   }
   function dayBefore(iso) {
     const d = new Date(`${iso}T00:00:00Z`);
@@ -343,9 +347,9 @@
     host.appendChild(svg);
   }
 
-  function renderHero(rows) {
+  function renderHero(rows, monthRows) {
     const ids = new Set(rows.map((r) => r.id));
-    const entries = state.data.entries.filter((e) => ids.has(e.memberId));
+    const entries = (monthRows || state.data.entries).filter((e) => ids.has(e.memberId));
     const total = rows.reduce((sum, r) => sum + r.points, 0);
 
     const today = todayISO();
@@ -395,14 +399,155 @@
   function renderTeam() {
     if (!state.data) return;
     const members = activeMembers();
-    const rows = rankRows(state.data.entries);
-    renderHero(rows);
+    const scoped = monthEntries();
+    const rows = rankRows(scoped);
+    renderHero(rows, scoped);
     renderRank($('rankList'), rows, (row) => openMember(row.id), {
       showLast: true,
       peak: rows.length ? Math.max(1, rows[0].points) : 1,
     });
     $('rankList').hidden = rows.length === 0;
     $('teamEmpty').hidden = rows.length > 0;
+    renderArchive();
+  }
+
+  function renderArchive() {
+    const list = $('archiveList');
+    if (!list) return;
+    const months = (state.data && state.data.months) || [];
+    list.textContent = '';
+    if ($('archiveTitle')) $('archiveTitle').hidden = months.length === 0;
+    list.hidden = months.length === 0;
+    months.forEach((m) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'row-btn archive-row';
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'name';
+      nameEl.textContent = monthLabel(m.period);
+      const sub = document.createElement('span');
+      sub.className = 'sub';
+      sub.textContent = m.top_member_name
+        ? `أعلى عضو ${m.top_member_name} · ${nf.format(m.entry_count)} ${moveNoun(m.entry_count)}`
+        : `${nf.format(m.entry_count)} ${moveNoun(m.entry_count)}`;
+      nm.append(nameEl, sub);
+      const pts = document.createElement('span');
+      pts.className = 'pts';
+      pts.textContent = nf.format(m.total_points);
+      const unit = document.createElement('span');
+      unit.className = 'pts-unit';
+      unit.textContent = 'نقطة';
+      pts.appendChild(unit);
+      const chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      chev.setAttribute('class', 'chev');
+      chev.setAttribute('viewBox', '0 0 24 24');
+      chev.setAttribute('fill', 'none');
+      chev.setAttribute('stroke', 'currentColor');
+      chev.setAttribute('stroke-width', '1.5');
+      chev.setAttribute('stroke-linecap', 'round');
+      chev.setAttribute('stroke-linejoin', 'round');
+      chev.innerHTML = '<path d="M14.5 6l-6 6 6 6" />';
+      btn.append(nm, pts, chev);
+      btn.addEventListener('click', () => openMonth(m.id));
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }
+
+  async function openMonth(id) {
+    const body = $('monthSheetBody');
+    const title = $('monthSheetTitle');
+    body.textContent = '';
+    title.textContent = 'شهر مقفول';
+    openSheet('monthSheet');
+    let payload = null;
+    try {
+      payload = await window.API.period(id);
+    } catch (err) {
+      body.appendChild(errLine(err.message));
+      return;
+    }
+    const p = payload.period;
+    title.textContent = monthLabel(p.period);
+
+    const stats = document.createElement('div');
+    stats.className = 'p-stats';
+    [
+      [nf.format(p.total_points), 'إجمالي النقاط'],
+      [nf.format(p.entry_count), moveNoun(p.entry_count)],
+      [p.top_member_name || '—', 'أعلى عضو'],
+    ].forEach(([value, label]) => {
+      const box = document.createElement('div');
+      const n = document.createElement('div');
+      n.className = 'n';
+      n.textContent = value;
+      const l = document.createElement('div');
+      l.className = 'l';
+      l.textContent = label;
+      box.append(n, l);
+      stats.appendChild(box);
+    });
+    body.appendChild(stats);
+
+    const rank = (p.members || []).slice().sort((a, b) => b.points - a.points);
+    const rankWrap = document.createElement('ol');
+    rankWrap.className = 'rank mini-rank';
+    rank.forEach((m) => {
+      const li = document.createElement('li');
+      const row = document.createElement('div');
+      row.className = 'row-btn static';
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'name';
+      nameEl.textContent = m.name;
+      nm.appendChild(nameEl);
+      const pts = document.createElement('span');
+      pts.className = 'pts ' + ptsClass(m.points);
+      pts.textContent = signed(m.points);
+      row.append(nm, pts);
+      li.appendChild(row);
+      rankWrap.appendChild(li);
+    });
+    body.appendChild(rankWrap);
+
+    const note = document.createElement('p');
+    note.className = 'meta';
+    note.textContent = 'الشهر ده مقفول — الأرقام للقراءة بس.';
+    body.appendChild(note);
+
+    if ((payload.entries || []).length) {
+      const ul = document.createElement('ul');
+      ul.className = 'mini';
+      payload.entries.forEach((e) => {
+        const member = (state.data.members || []).find((m) => m.id === e.member_id);
+        const li = document.createElement('li');
+        const left = document.createElement('div');
+        const reason = document.createElement('div');
+        reason.className = 'm-reason';
+        reason.textContent = (member ? member.name + ' · ' : '') + reasonLabel(e.reason_id);
+        const date = document.createElement('div');
+        date.className = 'm-date';
+        date.textContent = dayLabelYear(e.entry_date) + (e.note ? ` · ${e.note}` : '');
+        left.append(reason, date);
+        const pts = document.createElement('span');
+        pts.className = 'm-pts ' + ptsClass(e.points);
+        pts.textContent = signed(e.points);
+        li.append(left, pts);
+        ul.appendChild(li);
+      });
+      body.appendChild(ul);
+    }
+  }
+
+  function errLine(message) {
+    const p = document.createElement('p');
+    p.className = 'err';
+    p.textContent = message;
+    return p;
   }
 
   /* ------------------------------ المؤشرات ------------------------------ */
@@ -412,78 +557,88 @@
     return Array.from(set).sort().reverse();
   }
 
+  function monthEntries() {
+    const cm = (state.data && state.data.currentMonth) || monthKey(todayISO());
+    return state.data.entries.filter((e) => monthKey(e.date) === cm);
+  }
+
+  function currentMonthLabel() {
+    const cm = (state.data && state.data.currentMonth) || monthKey(todayISO());
+    return monthLabel(cm);
+  }
+
+  function cumulativeByDate(entries) {
+    const realDates = Array.from(new Set(entries.map((e) => e.date))).sort();
+    if (!realDates.length) return { dates: [], realDates: [] };
+    const dates = [dayBefore(realDates[0])].concat(realDates);
+    return { dates, realDates };
+  }
+
+  function lineSeries(id, color, dates, valueAt, extra) {
+    let running = 0;
+    const values = dates.map((d) => {
+      const v = valueAt(d);
+      running += v;
+      return running;
+    });
+    return Object.assign({ id, name: id, color, values, weight: 2 }, extra || {});
+  }
+
+  function drawChart(host, dates, series, opts) {
+    if (!host) return;
+    host.textContent = '';
+    window.Charts.render(host, Object.assign({
+      dates,
+      series,
+      mode: state.mode,
+      smooth: state.mode === 'cumulative',
+      formatDate: (iso) => {
+        const p = parseDate(iso);
+        return `${p.d}/${p.m}`;
+      },
+    }, opts || {}));
+  }
+
   function renderKpi() {
     if (!state.data) return;
-    const keys = monthKeys();
-    if (state.month !== 'all' && keys.indexOf(state.month) === -1) state.month = 'all';
-
-    const chips = $('monthChips');
-    chips.textContent = '';
-    const addChip = (key, text) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'chip' + (state.month === key ? ' on' : '');
-      b.textContent = text;
-      b.addEventListener('click', () => {
-        state.month = key;
-        state.highlight = null;
-        renderKpi();
-      });
-      chips.appendChild(b);
-    };
-    addChip('all', 'كل الشهور');
-    keys.forEach((k) => addChip(k, monthLabel(k)));
+    const entries = monthEntries();
+    const members = activeMembers();
+    const memberIds = new Set(members.map((m) => m.id));
+    const scoped = entries.filter((e) => memberIds.has(e.memberId));
 
     $('modeSeg')
       .querySelectorAll('button')
       .forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
 
-    const members = activeMembers();
-    const memberIds = new Set(members.map((m) => m.id));
-    const scoped = state.data.entries.filter(
-      (e) => memberIds.has(e.memberId) && (state.month === 'all' || monthKey(e.date) === state.month)
-    );
+    if ($('kpiMonthLabel')) $('kpiMonthLabel').textContent = currentMonthLabel();
 
     const hasData = scoped.length > 0;
-    $('chartHost').hidden = !hasData;
-    $('kpiEmpty').hidden = hasData;
-    $('legend').hidden = !hasData;
+    ['chartHost', 'topChart', 'movesChart'].forEach((id) => {
+      if ($(id)) $(id).hidden = !hasData;
+    });
+    if ($('kpiEmpty')) $('kpiEmpty').hidden = hasData;
+    if ($('legend')) $('legend').hidden = !hasData;
+    if ($('chartHint')) $('chartHint').hidden = !hasData;
+
+    const { dates, realDates } = cumulativeByDate(scoped);
 
     if (hasData) {
-      const realDates = Array.from(new Set(scoped.map((e) => e.date))).sort();
-      let dates;
-      let series;
-
-      if (state.mode === 'daily') {
-        dates = realDates;
-        series = members.map((m) => ({
-          id: m.id,
-          name: m.name,
-          color: colorOf(m.id),
-          weight: 2,
-          values: realDates.map((d) =>
-            scoped
-              .filter((e) => e.date === d && e.memberId === m.id)
-              .reduce((sum, e) => sum + e.points, 0)
-          ),
-        }));
-      } else {
-        dates = [dayBefore(realDates[0])].concat(realDates);
+      /* ---------- نقاط الفريق: كل الأعضاء على رسم واحد + خط الإجمالي ---------- */
+      const teamSeries = [];
+      if (state.mode === 'cumulative') {
         let teamRunning = 0;
         const teamValues = dates.map((d) => {
           teamRunning += scoped.filter((e) => e.date === d).reduce((sum, e) => sum + e.points, 0);
           return teamRunning;
         });
-        series = [
-          {
-            id: 'team',
-            name: 'الفريق',
-            color: LIGHT_THEME ? '#17131C' : '#F6F1EC',
-            weight: 3.2,
-            bubble: true,
-            values: teamValues,
-          },
-        ];
+        teamSeries.push({
+          id: 'team',
+          name: 'الفريق',
+          color: LIGHT_THEME ? '#17131C' : '#F6F1EC',
+          weight: 3.2,
+          bubble: true,
+          values: teamValues,
+        });
         members.forEach((m) => {
           let running = 0;
           const values = dates.map((d) => {
@@ -492,73 +647,109 @@
               .reduce((sum, e) => sum + e.points, 0);
             return running;
           });
-          series.push({ id: m.id, name: m.name, color: colorOf(m.id), weight: 2, values });
+          teamSeries.push({ id: m.id, name: m.name, color: colorOf(m.id), weight: 2, values });
+        });
+      } else {
+        members.forEach((m) => {
+          teamSeries.push({
+            id: m.id,
+            name: m.name,
+            color: colorOf(m.id),
+            weight: 2,
+            values: realDates.map((d) =>
+              scoped.filter((e) => e.date === d && e.memberId === m.id).reduce((sum, e) => sum + e.points, 0)
+            ),
+          });
         });
       }
+      drawChart($('chartHost'), dates, teamSeries, { highlight: state.highlight });
 
-      window.Charts.render($('chartHost'), {
-        dates,
-        series,
-        mode: state.mode,
-        smooth: state.mode === 'cumulative',
-        highlight: state.highlight,
-        formatDate: (iso) => {
-          const p = parseDate(iso);
-          return `${p.d}/${p.m}`;
-        },
+      /* ---------- أعلى عضو: أعلى رصيد تراكمي بين الأعضاء في كل يوم ---------- */
+      const perMemberCumulative = members.map((m) => {
+        let running = 0;
+        return dates.map((d) => {
+          running += scoped
+            .filter((e) => e.date === d && e.memberId === m.id)
+            .reduce((sum, e) => sum + e.points, 0);
+          return running;
+        });
+      });
+      const topCumulative = dates.map((d, i) => {
+        const dayValues = members.map((m) =>
+          scoped.filter((e) => e.date === d && e.memberId === m.id).reduce((sum, e) => sum + e.points, 0)
+        );
+        if (state.mode === 'daily') return Math.max.apply(null, dayValues.concat([0]));
+        return Math.max.apply(null, perMemberCumulative.map((series) => series[i]).concat([0]));
+      });
+      drawChart($('topChart'), dates, [
+        { id: 'top', name: 'أعلى عضو', color: '#FF8A1F', weight: 2.4, bubble: true, values: topCumulative },
+      ], { bubbleFormat: (v) => nf.format(v) });
+
+      /* ---------- عدد الحركات ---------- */
+      const moveCounts = realDates.map((d) => scoped.filter((e) => e.date === d).length);
+      let movesRunning = 0;
+      const moveValues = state.mode === 'cumulative'
+        ? dates.map((d) => {
+            movesRunning += scoped.filter((e) => e.date === d).length;
+            return movesRunning;
+          })
+        : moveCounts;
+      drawChart($('movesChart'), dates, [{ id: 'moves', name: 'حركات', color: '#FFB259', weight: 2.2, bubble: true, values: moveValues }], {
+        bubbleFormat: (v) => nf.format(v),
       });
 
-      $('chartHint').textContent =
-        state.mode === 'daily'
-          ? 'كل عمود مجموعة نقاط عضو في اليوم. دوس على اسم عضو تبرز أعمدته.'
-          : 'كل الأعضاء على رسم واحد، والخط الفاتح إجمالي الفريق. دوس على اسم عضو تبرز خطه، ودوس تاني ترجع للكل.';
+      if ($('chartHint')) {
+        $('chartHint').textContent =
+          state.mode === 'daily'
+            ? 'كل عمود مجموعة نقاط عضو في اليوم. دوس على اسم عضو تبرز أعمدته.'
+            : 'كل الأعضاء على رسم واحد، والخط الفاتح إجمالي الفريق. دوس على اسم عضو تبرز خطه، ودوس تاني ترجع للكل.';
+      }
 
       const legend = $('legend');
-      legend.textContent = '';
-      const scopeTotals = totalsOf(scoped);
-      members.forEach((m) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = state.highlight === m.id ? 'on' : '';
-
-        const dot = document.createElement('span');
-        dot.className = 'dot';
-        dot.style.background = colorOf(m.id);
-
-        const nm = document.createElement('span');
-        nm.textContent = m.name;
-
-        const val = document.createElement('span');
-        val.className = 'val ' + ptsClass(scopeTotals.get(m.id) || 0);
-        val.textContent = signed(scopeTotals.get(m.id) || 0);
-
-        b.append(dot, nm, val);
-        b.addEventListener('click', () => {
-          state.highlight = state.highlight === m.id ? null : m.id;
-          renderKpi();
+      if (legend) {
+        legend.textContent = '';
+        const scopeTotals = totalsOf(scoped);
+        members.forEach((m) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = state.highlight === m.id ? 'on' : '';
+          const dot = document.createElement('span');
+          dot.className = 'dot';
+          dot.style.background = colorOf(m.id);
+          const nm = document.createElement('span');
+          nm.textContent = m.name;
+          const val = document.createElement('span');
+          val.className = 'val ' + ptsClass(scopeTotals.get(m.id) || 0);
+          val.textContent = signed(scopeTotals.get(m.id) || 0);
+          b.append(dot, nm, val);
+          b.addEventListener('click', () => {
+            state.highlight = state.highlight === m.id ? null : m.id;
+            renderKpi();
+          });
+          legend.appendChild(b);
         });
-        legend.appendChild(b);
-      });
+      }
     }
 
+    /* ---------- الأرقام اللي فوق الرسومات ---------- */
     const scopeTotals = totalsOf(scoped);
     const scopeTotal = Array.from(scopeTotals.values()).reduce((a, b) => a + b, 0);
-    const entriesCount = scoped.length;
-    let top = null;
+    let leader = null;
     members.forEach((m) => {
       const v = scopeTotals.get(m.id) || 0;
-      if (!top || v > top.v) top = { name: m.name, v };
+      if (!leader || v > leader.points) leader = { name: m.name, points: v };
     });
-
-    $('chartDelta').textContent = `${nf.format(entriesCount)} ${moveNoun(entriesCount)}`;
     if ($('chartTotal')) $('chartTotal').textContent = nf.format(scopeTotal);
+    if ($('chartDelta')) $('chartDelta').textContent = `${nf.format(scoped.length)} ${moveNoun(scoped.length)} في ${currentMonthLabel()}`;
+    if ($('topTotal')) $('topTotal').textContent = nf.format(leader ? leader.points : 0);
+    if ($('topName')) $('topName').textContent = leader && leader.points ? leader.name : 'لسه مفيش نقاط';
+    if ($('movesTotal')) $('movesTotal').textContent = nf.format(scoped.length);
 
+    /* ---------- هدف الشهر (اختياري) ---------- */
     const target = Number(state.data.target || 0);
     const ringCard = document.querySelector('.ring-card');
     const hasTarget = target > 0;
     if (ringCard) ringCard.hidden = !hasTarget;
-    const grid = document.querySelector('.grid2');
-    if (grid) grid.classList.toggle('single', !hasTarget);
     const pct = hasTarget ? Math.max(0, Math.min(100, Math.round((scopeTotal / target) * 100))) : 0;
     const ring = $('kpiRing');
     if (ring && hasTarget) {
@@ -577,8 +768,7 @@
       track.setAttribute('cy', String(size / 2));
       track.setAttribute('r', String(r));
       track.setAttribute('fill', 'none');
-      const lightTheme = document.documentElement.dataset.theme === 'light';
-      track.setAttribute('stroke', lightTheme ? 'rgba(20,17,24,.14)' : 'rgba(255,243,224,.14)');
+      track.setAttribute('stroke', LIGHT_THEME ? 'rgba(20,17,24,.14)' : 'rgba(255,255,255,.12)');
       track.setAttribute('stroke-width', String(stroke));
       track.setAttribute('stroke-dasharray', '2 5');
       const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -609,38 +799,14 @@
         arc.setAttribute('stroke-dashoffset', String(c * (1 - pct / 100)));
       });
     }
-
-    const nums = $('kpiNumbers');
-    if (nums) {
-      nums.textContent = '';
-      const rowsData = [
-        ['إجمالي الفترة', nf.format(scopeTotal)],
-        ['أعلى عضو', top && top.v ? top.name : '—'],
-        ['عدد الحركات', nf.format(entriesCount)],
-      ];
-      rowsData.forEach(([k, v]) => {
-        const row = document.createElement('div');
-        row.className = 'row';
-        const kk = document.createElement('span');
-        kk.className = 'k';
-        kk.textContent = k;
-        const vv = document.createElement('span');
-        vv.className = 'v';
-        vv.textContent = v;
-        row.append(kk, vv);
-        nums.appendChild(row);
-      });
-    }
   }
-
-  /* ------------------------------ النشاط ------------------------------ */
 
   function renderActivity() {
     if (!state.data) return;
     const feed = $('feed');
     feed.textContent = '';
 
-    const entries = state.data.entries.slice().sort((a, b) => {
+    const entries = monthEntries().slice().sort((a, b) => {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
       return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
     });

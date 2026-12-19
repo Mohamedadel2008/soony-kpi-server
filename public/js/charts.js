@@ -270,7 +270,7 @@
         const dimBubble = highlight && highlight !== s.id;
         if (s && s.values[n - 1] !== 0) {
           const v = s.values[n - 1];
-          const text = (v > 0 ? '+' : '') + nf.format(v);
+          const text = options.bubbleFormat ? String(options.bubbleFormat(v)) : (v > 0 ? '+' : '') + nf.format(v);
           const lx = Math.min(Math.max(x(n - 1), padLeft + 20), padLeft + plotW - 6);
           const ly = Math.max(padTop + 14, y(v) - 14);
           const w = text.length * 8 + 18;

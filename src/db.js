@@ -76,6 +76,23 @@ function initDb() {
   migrateSessions(db);
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS periods (
+      id              TEXT PRIMARY KEY,
+      kind            TEXT NOT NULL,
+      period          TEXT NOT NULL,
+      closed_at       TEXT NOT NULL,
+      total_points    INTEGER NOT NULL,
+      entry_count     INTEGER NOT NULL,
+      top_member_id   TEXT NOT NULL DEFAULT '',
+      top_member_name TEXT NOT NULL DEFAULT '',
+      top_points      INTEGER NOT NULL DEFAULT 0,
+      payload         TEXT NOT NULL DEFAULT '[]'
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_periods_kind ON periods(kind, period);
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS photos (
       id         TEXT PRIMARY KEY,
       member_id  TEXT NOT NULL,

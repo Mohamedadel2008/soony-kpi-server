@@ -99,6 +99,9 @@
       entries: entries,
       reasons: reasons,
       target: Number(payload.target || 0) || 0,
+      currentMonth: payload.currentMonth || '',
+      currentDay: payload.currentDay || '',
+      months: payload.months || [],
       viewer: payload.viewer || null,
     };
   }
@@ -171,6 +174,10 @@
     }).then(applySnapshot);
   }
 
+  function period(id) {
+    return request(`/periods/${encodeURIComponent(id)}`);
+  }
+
   function memberProfile(id) {
     return request(`/members/${encodeURIComponent(id)}/profile`);
   }
@@ -210,6 +217,7 @@
     updateMember,
     memberPhoto,
     memberProfile,
+    period,
     deleteMember,
     changePassword,
     saveTarget,

@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>فريق سوني · النقاط</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0A0A'/%3E%3Cpath d='M14 44 L26 30 L36 38 L50 18' fill='none' stroke='%23FF8A1F' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="css/app.css?v=15" />
+    <link rel="stylesheet" href="css/app.css?v=16" />
   </head>
   <body>
     <header class="topbar">
@@ -94,12 +94,16 @@
         <h2 class="sec">ترتيب الفريق</h2>
         <ol class="rank card list-card" id="rankList"></ol>
         <p class="empty card" id="teamEmpty" hidden>لسه مفيش حد في الفريق. ضيف الأعضاء من الإدارة وهتلاقيهم هنا بالترتيب.</p>
+        <h2 class="sec" id="archiveTitle" hidden>الشهور السابقة</h2>
+        <ol class="archive card list-card" id="archiveList" hidden></ol>
       </section>
 
       <!-- =========================== المؤشرات =========================== -->
       <section class="view" id="view-kpi" hidden>
         <h1 class="title">المؤشرات</h1>
-        <div class="chips" id="monthChips"></div>
+        <div class="chips" id="kpiMonthChips">
+          <span class="chip on" id="kpiMonthLabel">—</span>
+        </div>
         <article class="card chart-card">
           <div class="card-head">
             <h2>نقاط الفريق</h2>
@@ -111,20 +115,26 @@
           <div class="chart-total" id="chartTotal">—</div>
           <span class="delta" id="chartDelta"></span>
           <div class="chart" id="chartHost" role="img" aria-label="تطوّر نقاط الفريق"></div>
-          <p class="empty card" id="kpiEmpty" hidden>مفيش نقاط في الفترة دي. جرّب «كل الشهور»، أو سجّل أول حركة من الإدارة.</p>
           <div class="legend" id="legend"></div>
           <p class="hint" id="chartHint"></p>
         </article>
-        <div class="grid2">
-          <article class="card ring-card">
-            <h2 class="card-title">إنجاز الشهر</h2>
-            <div class="ring-wrap" id="kpiRing"></div>
-          </article>
-          <article class="card">
-            <h2 class="card-title">أرقام الفترة</h2>
-            <div class="kv" id="kpiNumbers"></div>
-          </article>
-        </div>
+        <article class="card chart-card">
+          <div class="card-head"><h2>أعلى عضو</h2></div>
+          <div class="chart-total" id="topTotal">—</div>
+          <span class="delta" id="topName"></span>
+          <div class="chart" id="topChart" role="img" aria-label="أعلى عضو مع الوقت"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-head"><h2>عدد الحركات</h2></div>
+          <div class="chart-total" id="movesTotal">—</div>
+          <span class="delta">حركة مسجّلة</span>
+          <div class="chart" id="movesChart" role="img" aria-label="عدد الحركات مع الوقت"></div>
+        </article>
+        <p class="empty card" id="kpiEmpty" hidden>مفيش نقاط في الشهر ده. سجّل أول حركة من الإدارة.</p>
+        <article class="card ring-card" hidden>
+          <h2 class="card-title">إنجاز الشهر</h2>
+          <div class="ring-wrap" id="kpiRing"></div>
+        </article>
       </section>
 
       <!-- ============================ النشاط ============================ -->
@@ -282,6 +292,20 @@
       </div>
     </div>
 
+    <!-- شهر مقفول -->
+    <div class="sheet-wrap" id="monthSheet" hidden>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="monthSheetTitle">
+        <div class="sheet-head">
+          <h2 id="monthSheetTitle">شهر مقفول</h2>
+          <button type="button" class="icon-btn" data-close aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="sheet-body" id="monthSheetBody"></div>
+      </div>
+    </div>
+
     <!-- دخول -->
     <div class="sheet-wrap" id="loginSheet" hidden>
       <div class="sheet-bg" data-close></div>
@@ -348,9 +372,9 @@
 
     <div class="toast" id="toast" hidden></div>
 
-    <script src="js/site-config.js?v=15" defer></script>
-    <script src="js/api.js?v=15" defer></script>
-    <script src="js/charts.js?v=15" defer></script>
-    <script src="js/app.js?v=15" defer></script>
+    <script src="js/site-config.js?v=16" defer></script>
+    <script src="js/api.js?v=16" defer></script>
+    <script src="js/charts.js?v=16" defer></script>
+    <script src="js/app.js?v=16" defer></script>
   </body>
 </html>
