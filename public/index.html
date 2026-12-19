@@ -7,15 +7,16 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>فريق سوني · النقاط</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0A0A'/%3E%3Cpath d='M14 44 L26 30 L36 38 L50 18' fill='none' stroke='%23FF8A1F' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="css/app.css?v=4" />
+    <link rel="stylesheet" href="css/app.css?v=5" />
   </head>
   <body>
-    <header class="bar">
-      <div class="bar-title">
-        <strong>فريق سوني</strong>
-        <span>النقاط والتقييم</span>
-      </div>
-      <div class="bar-actions">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="mark" aria-hidden="true">س</div>
+        <div class="brand">
+          <strong>فريق سوني</strong>
+          <span>النقاط والتقييم</span>
+        </div>
         <button type="button" class="chip-admin" id="adminChip" hidden>مدير</button>
         <button type="button" class="icon-btn" id="loginBtn" aria-label="دخول المدير" title="دخول المدير">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -24,6 +25,13 @@
           </svg>
         </button>
       </div>
+      <nav class="pills" id="navPills" aria-label="أقسام الموقع">
+        <button type="button" class="pill on" data-view="team">الفريق</button>
+        <button type="button" class="pill" data-view="kpi">المؤشرات</button>
+        <button type="button" class="pill" data-view="activity">النشاط</button>
+        <button type="button" class="pill" data-view="points">النقاط</button>
+        <button type="button" class="pill" data-view="admin" id="adminPill" hidden>الإدارة</button>
+      </nav>
     </header>
 
     <main class="page">
@@ -34,46 +42,69 @@
 
       <!-- ============================ الفريق ============================ -->
       <section class="view" id="view-team">
-        <h2 class="hello">أهلاً بيك في <span>فريق سوني</span></h2>
-        <div class="live"><span class="pulse" aria-hidden="true"></span><span id="teamLead">بيتحمّل…</span></div>
-        <article class="hero" id="heroCard" hidden></article>
+        <h1 class="title">أهلاً بيك، <span class="accent">محمد</span></h1>
+        <p class="meta" id="teamLead">بيتحمّل…</p>
+        <div class="stats" id="teamStats"></div>
+        <h2 class="sec">ترتيب الفريق</h2>
         <ol class="rank" id="rankList"></ol>
         <p class="empty" id="teamEmpty" hidden>لسه مفيش حد في الفريق. ضيف الأعضاء من الإدارة وهتلاقيهم هنا بالترتيب.</p>
-        <p class="more"><button type="button" class="link" id="toPoints">إزاي بتتحسب النقاط؟</button></p>
       </section>
 
       <!-- =========================== المؤشرات =========================== -->
       <section class="view" id="view-kpi" hidden>
+        <h1 class="title">المؤشرات</h1>
+        <p class="meta" id="kpiLead">نقاط الفريق مع الوقت</p>
         <div class="chips" id="monthChips"></div>
         <div class="seg" id="modeSeg" role="group" aria-label="طريقة العرض">
           <button type="button" data-mode="cumulative" class="on">تراكمي</button>
           <button type="button" data-mode="daily">كل يوم</button>
         </div>
-        <div class="chart" id="chartHost" role="img" aria-label="تطوّر نقاط الفريق"></div>
-        <p class="empty" id="kpiEmpty" hidden>مفيش نقاط في الفترة دي. جرّب «كل الشهور»، أو سجّل أول حركة من الإدارة.</p>
-        <p class="hint" id="chartHint"></p>
-        <div class="legend" id="legend"></div>
-        <h2 class="sec" id="monthTitle">نقاط الشهر</h2>
-        <ol class="rank" id="monthList"></ol>
-        <p class="empty" id="monthEmpty" hidden>الشهر ده لسه فاضي من النقاط.</p>
+        <article class="card chart-card">
+          <div class="card-head">
+            <h2>نقاط الفريق</h2>
+            <span class="delta" id="chartDelta"></span>
+          </div>
+          <div class="chart-total" id="chartTotal">—</div>
+          <div class="chart" id="chartHost" role="img" aria-label="تطوّر نقاط الفريق"></div>
+          <p class="empty" id="kpiEmpty" hidden>مفيش نقاط في الفترة دي. جرّب «كل الشهور»، أو سجّل أول حركة من الإدارة.</p>
+          <div class="legend" id="legend"></div>
+          <p class="hint" id="chartHint"></p>
+        </article>
+        <div class="grid2">
+          <article class="card ring-card">
+            <h2 class="card-title">إنجاز الشهر</h2>
+            <div class="ring-wrap" id="kpiRing"></div>
+          </article>
+          <article class="card">
+            <h2 class="card-title">أرقام الشهر</h2>
+            <div class="kv" id="kpiNumbers"></div>
+          </article>
+        </div>
       </section>
 
       <!-- ============================ النشاط ============================ -->
       <section class="view" id="view-activity" hidden>
+        <h1 class="title">النشاط</h1>
+        <p class="meta">كل حركة اتسجلت، الأحدث الأول.</p>
         <ul class="feed" id="feed"></ul>
         <p class="empty" id="feedEmpty" hidden>لسه مفيش حركات. أول ما حد ياخد أو يخسر نقاط، هتلاقي كل حركة هنا بتفاصيلها.</p>
       </section>
 
       <!-- ============================ النقاط ============================ -->
       <section class="view" id="view-points" hidden>
-        <p class="lead">دي النقاط اللي بتتحسب لكل بند.</p>
+        <h1 class="title">النقاط</h1>
+        <p class="meta">دي النقاط اللي بتتحسب لكل بند.</p>
         <ul class="points" id="pointsList"></ul>
         <p class="foot">«مخصص» المدير هو اللي بيحدد نقاطه، ولازم يكتب السبب.</p>
       </section>
 
       <!-- ============================ الإدارة ============================ -->
       <section class="view" id="view-admin" hidden>
-        <form class="form" id="addForm" autocomplete="off">
+        <h1 class="title">الإدارة</h1>
+        <p class="meta">سجّل حركة، وعدّل بروفايلات الفريق.</p>
+
+        <form class="form card" id="addForm" autocomplete="off">
+          <h2 class="card-title">حركة جديدة</h2>
           <div class="field">
             <label for="fMember">العضو</label>
             <select id="fMember"></select>
@@ -101,16 +132,13 @@
           <button type="submit" class="btn primary wide" id="saveBtn">حفظ</button>
         </form>
 
-        <details class="fold">
-          <summary>الأعضاء <span class="fold-n" id="membersCount"></span></summary>
-          <div class="fold-body">
-            <ul class="members" id="memberList"></ul>
-            <form class="inline" id="addMemberForm">
-              <input id="newMemberName" type="text" maxlength="60" placeholder="اسم عضو جديد" />
-              <button class="btn tiny" type="submit">إضافة</button>
-            </form>
-          </div>
-        </details>
+        <h2 class="sec">بروفايلات الأعضاء</h2>
+        <ul class="people" id="memberList"></ul>
+        <form class="inline" id="addMemberForm">
+          <input id="newMemberName" type="text" maxlength="60" placeholder="اسم عضو جديد" />
+          <button class="btn tiny" type="submit">إضافة</button>
+        </form>
+        <p class="meta" id="membersCount" hidden></p>
 
         <details class="fold">
           <summary>كلمة السر</summary>
@@ -141,40 +169,7 @@
       </section>
     </main>
 
-    <nav class="tabbar" id="tabbar" aria-label="أقسام الموقع">
-      <button type="button" class="tab on" data-view="team">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M16 19v-1.4a4 4 0 0 0-4-4H7.5a4 4 0 0 0-4 4V19" />
-          <circle cx="9.7" cy="7.2" r="3.2" />
-          <path d="M20.5 19v-1.4a4 4 0 0 0-3-3.86" />
-          <path d="M15.6 4.3a3.2 3.2 0 0 1 0 5.9" />
-        </svg>
-        <span>الفريق</span>
-      </button>
-      <button type="button" class="tab" data-view="kpi">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 4v16h16" />
-          <path d="M7.5 15.5l4-5 3 2.6 4.5-6" />
-        </svg>
-        <span>المؤشرات</span>
-      </button>
-      <button type="button" class="tab" data-view="activity">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 6.5h16" />
-          <path d="M4 12h11" />
-          <path d="M4 17.5h14" />
-        </svg>
-        <span>النشاط</span>
-      </button>
-      <button type="button" class="tab" data-view="points">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 4.2l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.5l-4.8 2.6.9-5.4L4.2 9.9l5.4-.8z" />
-        </svg>
-        <span>النقاط</span>
-      </button>
-    </nav>
-
-    <!-- عضو -->
+    <!-- بروفايل عضو -->
     <div class="sheet-wrap" id="memberSheet" hidden>
       <div class="sheet-bg" data-close></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="memberSheetTitle">
@@ -185,6 +180,51 @@
           </button>
         </div>
         <div class="sheet-body" id="memberSheetBody"></div>
+      </div>
+    </div>
+
+    <!-- تعديل بروفايل -->
+    <div class="sheet-wrap" id="profileEditSheet" hidden>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle">
+        <div class="sheet-head">
+          <h2 id="profileEditTitle">بروفايل العضو</h2>
+          <button type="button" class="icon-btn" data-close aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="sheet-body">
+          <form class="form" id="profileForm" autocomplete="off">
+            <input type="hidden" id="pfId" />
+            <div class="photo-row">
+              <div class="photo-prev" id="pfPreview">؟</div>
+              <div class="photo-actions">
+                <label class="btn tiny primary" for="pfPhoto">اختار صورة</label>
+                <input id="pfPhoto" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                <button type="button" class="btn tiny ghost" id="pfPhotoClear">شيل الصورة</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="pfName">الاسم</label>
+              <input id="pfName" type="text" maxlength="60" />
+            </div>
+            <div class="field">
+              <label for="pfRole">المسمى</label>
+              <input id="pfRole" type="text" maxlength="60" placeholder="مثال: منسقة محتوى" />
+            </div>
+            <div class="field">
+              <label for="pfJoined">تاريخ الانضمام</label>
+              <input id="pfJoined" type="date" />
+            </div>
+            <div class="field">
+              <label for="pfNotes">ملاحظات</label>
+              <input id="pfNotes" type="text" maxlength="400" placeholder="اختياري" />
+            </div>
+            <p class="err" id="pfErr" hidden></p>
+            <button type="submit" class="btn primary wide">حفظ البروفايل</button>
+            <button type="button" class="btn danger wide" id="pfDelete">حذف العضو</button>
+          </form>
+        </div>
       </div>
     </div>
 
@@ -254,9 +294,9 @@
 
     <div class="toast" id="toast" hidden></div>
 
-    <script src="js/site-config.js?v=4" defer></script>
-    <script src="js/api.js?v=4" defer></script>
-    <script src="js/charts.js?v=4" defer></script>
-    <script src="js/app.js?v=4" defer></script>
+    <script src="js/site-config.js?v=5" defer></script>
+    <script src="js/api.js?v=5" defer></script>
+    <script src="js/charts.js?v=5" defer></script>
+    <script src="js/app.js?v=5" defer></script>
   </body>
 </html>

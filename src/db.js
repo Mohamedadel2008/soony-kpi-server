@@ -72,6 +72,7 @@ function initDb() {
   `);
 
   migrateEntries(db);
+  migrateMembers(db);
   migrateSessions(db);
 
   db.exec(`
@@ -114,6 +115,27 @@ function migrateEntries(db) {
     .run(LEGACY_NOTE);
   if (filled.changes) console.log(`[db] labelled ${filled.changes} legacy entries as "${LEGACY_NOTE}"`);
   db.exec('CREATE INDEX IF NOT EXISTS idx_entries_reason ON entries(reason_id)');
+}
+
+function migrateMembers(db) {
+  const columns = tableColumns(db, 'members');
+  const add = (name, ddl) => {
+    if (columns.includes(name)) return;
+    db.exec(`ALTER TABLE members ADD COLUMN ${ddl}`);
+    console.log(`[db] added members.${name}`);
+  };
+  add('role', "role TEXT NOT NULL DEFAULT ''");
+  add('photo', "photo TEXT NOT NULL DEFAULT ''");
+  add('joined_at', "joined_at TEXT NOT NULL DEFAULT ''");
+  add('notes', "notes TEXT NOT NULL DEFAULT ''");
+}
+
+function uploadsDir() {
+  const dir = process.env.UPLOAD_DIR
+    ? path.resolve(process.env.UPLOAD_DIR)
+    : path.join(__dirname, '..', 'uploads');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
 }
 
 function migrateSessions(db) {
@@ -234,7 +256,7 @@ function seedSampleData(db) {
 
 function listMembers(db) {
   return db
-    .prepare('SELECT id, name, color, active, is_sample FROM members ORDER BY active DESC, id ASC')
+    .prepare('SELECT id, name, color, active, is_sample, role, photo, joined_at, notes FROM members ORDER BY active DESC, id ASC')
     .all();
 }
 
@@ -242,21 +264,38 @@ function memberExists(db, id) {
   return !!db.prepare('SELECT 1 FROM members WHERE id = ?').get(id);
 }
 
-function createMember(db, { name, color }) {
+function getMember(db, id) {
+  return db
+    .prepare('SELECT id, name, color, active, is_sample, role, photo, joined_at, notes FROM members WHERE id = ?')
+    .get(id);
+}
+
+function createMember(db, { name, color, role, photo, joinedAt, notes }) {
   const id = newId('m');
   db.prepare(
-    'INSERT INTO members (id, name, color, active, is_sample, created_at) VALUES (?, ?, ?, 1, 0, ?)'
-  ).run(id, name, color, nowIso());
+    'INSERT INTO members (id, name, color, active, is_sample, created_at, role, photo, joined_at, notes) ' +
+      'VALUES (?, ?, ?, 1, 0, ?, ?, ?, ?, ?)'
+  ).run(id, name, color, nowIso(), role || '', photo || '', joinedAt || '', notes || '');
   return id;
 }
 
-function updateMember(db, id, { name, color, active }) {
-  const current = db.prepare('SELECT id, name, color, active FROM members WHERE id = ?').get(id);
+function setMemberPhoto(db, id, photo) {
+  db.prepare('UPDATE members SET photo = ? WHERE id = ?').run(photo || '', id);
+}
+
+function updateMember(db, id, { name, color, active, role, joinedAt, notes, photo }) {
+  const current = getMember(db, id);
   if (!current) return false;
-  db.prepare('UPDATE members SET name = ?, color = ?, active = ? WHERE id = ?').run(
+  db.prepare(
+    'UPDATE members SET name = ?, color = ?, active = ?, role = ?, joined_at = ?, notes = ?, photo = ? WHERE id = ?'
+  ).run(
     name === undefined ? current.name : name,
     color === undefined ? current.color : color,
     active === undefined ? current.active : active ? 1 : 0,
+    role === undefined ? current.role : role,
+    joinedAt === undefined ? current.joined_at : joinedAt,
+    notes === undefined ? current.notes : notes,
+    photo === undefined ? current.photo : photo,
     id
   );
   return true;
@@ -337,6 +376,9 @@ function clearSampleData(db) {
 }
 
 module.exports = {
+  getMember,
+  setMemberPhoto,
+  uploadsDir,
   initDb,
   getSetting,
   setSetting,

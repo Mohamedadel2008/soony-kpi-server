@@ -10,8 +10,11 @@
 
   const NS = 'http://www.w3.org/2000/svg';
   const nf = new Intl.NumberFormat('en-US');
-  const MUTED = 'rgba(255,243,224,0.55)';
-  const GRID = 'rgba(255,243,224,0.10)';
+  const LIGHT = () => document.documentElement.dataset.theme === 'light';
+  const MUTED_DARK = 'rgba(255,243,224,0.55)';
+  const GRID_DARK = 'rgba(255,243,224,0.10)';
+  const MUTED_LIGHT = 'rgba(20,17,24,0.55)';
+  const GRID_LIGHT = 'rgba(20,17,24,0.10)';
 
   function el(name, attrs) {
     const node = document.createElementNS(NS, name);
@@ -48,6 +51,8 @@
   /* options: { dates, series:[{id,name,color,values}], mode, highlight, formatDate, height } */
   function render(host, options) {
     host.textContent = '';
+    const MUTED = LIGHT() ? MUTED_LIGHT : MUTED_DARK;
+    const GRID = LIGHT() ? GRID_LIGHT : GRID_DARK;
     const dates = options.dates || [];
     const series = (options.series || []).filter((s) => s.values && s.values.length);
     if (!dates.length || !series.length) return;
@@ -153,12 +158,29 @@
     if (mode === 'cumulative') {
       series.forEach((s) => {
         const dim = highlight && highlight !== s.id;
+        const pts = [];
+        for (let i = 0; i < n; i += 1) pts.push([x(i), y(s.values[i])]);
         let d = '';
-        for (let i = 0; i < n; i += 1) {
-          const px = x(i);
-          const pv = y(s.values[i]);
-          if (i === 0) d += `M ${px.toFixed(2)} ${pv.toFixed(2)}`;
-          else d += ` L ${px.toFixed(2)} ${y(s.values[i - 1]).toFixed(2)} L ${px.toFixed(2)} ${pv.toFixed(2)}`;
+        if (options.smooth && n > 2) {
+          d = `M ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`;
+          for (let i = 0; i < pts.length - 1; i += 1) {
+            const p0 = pts[i - 1] || pts[i];
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const p3 = pts[i + 2] || p2;
+            const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+            const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+            const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+            const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+            d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+          }
+        } else {
+          for (let i = 0; i < n; i += 1) {
+            const px = x(i);
+            const pv = y(s.values[i]);
+            if (i === 0) d += `M ${px.toFixed(2)} ${pv.toFixed(2)}`;
+            else d += ` L ${px.toFixed(2)} ${y(s.values[i - 1]).toFixed(2)} L ${px.toFixed(2)} ${pv.toFixed(2)}`;
+          }
         }
 
         if (highlight === s.id) {
@@ -218,7 +240,7 @@
           })
         );
 
-        const showDots = !highlight || highlight === s.id;
+        const showDots = (!highlight || highlight === s.id) && n <= 12;
         if (showDots) {
           for (let i = 0; i < n; i += 1) {
             const dot = el('circle', { cx: x(i), cy: y(s.values[i]), r: 3, fill: s.color, opacity: dim ? 0.16 : 1 });

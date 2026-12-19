@@ -7,6 +7,11 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
+
+  const themeParam = new URLSearchParams(location.search).get('theme');
+  if (themeParam === 'light' || themeParam === 'dark') {
+    document.documentElement.dataset.theme = themeParam;
+  }
   const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const PALETTE = ['#FF8A1F', '#F7B928', '#F5A623', '#FFB067', '#FFD08A', '#C46A12', '#E97612'];
   const nf = new Intl.NumberFormat('en-US');
@@ -146,32 +151,59 @@
 
   /* ------------------------------ الترتيب ------------------------------ */
 
+  function avatarEl(member, size) {
+    const av = document.createElement('span');
+    av.className = 'av';
+    if (size) {
+      av.style.width = size + 'px';
+      av.style.height = size + 'px';
+      av.style.fontSize = Math.round(size * 0.38) + 'px';
+    }
+    if (member && member.photo) {
+      const img = document.createElement('img');
+      img.src = member.photo;
+      img.alt = '';
+      av.appendChild(img);
+    } else {
+      av.style.background = `linear-gradient(150deg, ${(member && colorOf(member.id)) || '#FF8A1F'}, #F7B928)`;
+      av.textContent = String((member && member.name) || '?').trim().charAt(0);
+    }
+    return av;
+  }
+
   function renderRank(listEl, rows, onTap, options) {
     listEl.textContent = '';
-    const showLast = !!(options && options.showLast);
-    const rankOffset = (options && options.rankOffset) || 0;
-    const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.points)));
+    const opts = options || {};
     rows.forEach((row, i) => {
       const li = document.createElement('li');
-      li.className = 'rise' + (i === 0 && rankOffset === 0 ? ' top' : '');
+      li.className = 'rise';
       li.style.setProperty('--i', String(Math.min(i, 10)));
 
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'row-btn';
 
-      const no = document.createElement('span');
-      no.className = 'no';
-      no.textContent = String(i + 1 + rankOffset);
+      const av = document.createElement('span');
+      av.className = 'av';
+      av.style.background = `linear-gradient(150deg, ${row.color}, #F7B928)`;
+      if (row.photo) {
+        const img = document.createElement('img');
+        img.src = row.photo;
+        img.alt = '';
+        img.loading = 'lazy';
+        av.appendChild(img);
+      } else {
+        av.textContent = String(row.name || '?').trim().charAt(0);
+      }
 
       const nm = document.createElement('span');
       nm.className = 'nm';
       nm.textContent = row.name;
-
-      if (showLast) {
+      const subText = row.role || (opts.showLast && row.last ? `آخر حركة ${dayLabel(row.last)}` : '');
+      if (subText) {
         const sub = document.createElement('span');
         sub.className = 'sub';
-        sub.textContent = row.last ? `آخر حركة ${dayLabel(row.last)}` : 'لسه مفيش نقاط';
+        sub.textContent = subText;
         nm.appendChild(sub);
       }
 
@@ -180,19 +212,9 @@
       pts.textContent = signed(row.points);
       countUp(pts, row.points, 120 + i * 55);
 
-      btn.append(no, nm, pts);
+      btn.append(av, nm, pts);
       if (onTap) btn.addEventListener('click', () => onTap(row));
-
-      const bar = document.createElement('div');
-      bar.className = 'share';
-      const fill = document.createElement('i');
-      const pct = Math.round((Math.abs(row.points) / maxAbs) * 100);
-      fill.style.width = row.points === 0 ? '0%' : Math.max(3, pct) + '%';
-      fill.style.background = row.color;
-      fill.style.setProperty('--i', String(Math.min(i, 10)));
-      bar.appendChild(fill);
-
-      li.append(btn, bar);
+      li.appendChild(btn);
       listEl.appendChild(li);
     });
   }
@@ -210,55 +232,47 @@
         name: m.name,
         points: map.get(m.id) || 0,
         color: colorOf(m.id),
+        role: m.role || '',
+        photo: m.photo || '',
         last: last.get(m.id) || null,
       }))
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'ar'));
   }
 
-  function renderHero(rows) {
-    const hero = $('heroCard');
-    if (!rows.length) {
-      hero.hidden = true;
-      return;
-    }
-    const top = rows[0];
-    hero.hidden = false;
-    hero.textContent = '';
-
-    const disc = document.createElement('div');
-    disc.className = 'disc';
-    disc.style.background = `linear-gradient(135deg, ${top.color}, #F7B928)`;
-    disc.textContent = top.name.trim().charAt(0);
-
-    const meta = document.createElement('div');
-    meta.className = 'h-meta';
-    const name = document.createElement('div');
-    name.className = 'h-name';
-    name.textContent = top.name;
-    const sub = document.createElement('div');
-    sub.className = 'h-sub';
-    sub.textContent = top.last ? `الأول في الفريق · آخر حركة ${dayLabel(top.last)}` : 'الأول في الفريق';
-    meta.append(name, sub);
-
-    const badge = document.createElement('div');
-    badge.className = 'h-badge';
-    badge.textContent = signed(top.points);
-    countUp(badge, top.points, 180);
-
-    hero.append(disc, meta, badge);
-    hero.onclick = () => openMember(top.id);
+  function renderStats(rows) {
+    const host = $('teamStats');
+    if (!host) return;
+    const total = rows.reduce((sum, r) => sum + r.points, 0);
+    const avg = rows.length ? Math.round(total / rows.length) : 0;
+    const items = [
+      [nf.format(rows.length), 'عضو'],
+      [signed(total), 'إجمالي النقاط'],
+      [nf.format(avg), 'متوسط الفرد'],
+    ];
+    host.textContent = '';
+    items.forEach(([value, label]) => {
+      const box = document.createElement('div');
+      box.className = 'stat';
+      const n = document.createElement('div');
+      n.className = 'n';
+      n.textContent = value;
+      const l = document.createElement('div');
+      l.className = 'l';
+      l.textContent = label;
+      box.append(n, l);
+      host.appendChild(box);
+    });
   }
 
   function renderTeam() {
     if (!state.data) return;
     const members = activeMembers();
     const rows = rankRows(state.data.entries);
-    renderHero(rows);
-    renderRank($('rankList'), rows.slice(1), (row) => openMember(row.id), { showLast: true, rankOffset: 1 });
+    renderStats(rows);
+    renderRank($('rankList'), rows, (row) => openMember(row.id), { showLast: true });
     $('rankList').hidden = rows.length === 0;
     $('teamEmpty').hidden = rows.length > 0;
 
-    const last = state.data.entries.reduce((acc, e) => (!acc || e.date > acc ? e.date : acc), null);
     const total = rows.reduce((sum, r) => sum + r.points, 0);
     let stamp = '';
     try {
@@ -267,7 +281,7 @@
       stamp = '';
     }
     $('teamLead').textContent = members.length
-      ? `${nf.format(members.length)} أعضاء · ${signed(total)} نقطة${stamp ? ` · اتحدّث ${stamp}` : ''}`
+      ? `${signed(total)} نقطة للفريق${stamp ? ` · آخر تحديث ${stamp}` : ''}`
       : 'لسه مفيش أعضاء.';
   }
 
@@ -337,23 +351,30 @@
         ];
       } else {
         dates = [dayBefore(realDates[0])].concat(realDates);
-        series = members.map((m) => {
-          let running = 0;
-          const values = dates.map((d) => {
-            running += scoped
-              .filter((e) => e.memberId === m.id && e.date === d)
-              .reduce((s, e) => s + e.points, 0);
-            return running;
-          });
-          return { id: m.id, name: m.name, color: colorOf(m.id), values };
+        const focus = state.highlight ? members.find((m) => m.id === state.highlight) : null;
+        let running = 0;
+        const values = dates.map((d) => {
+          running += scoped
+            .filter((e) => e.date === d && (!focus || e.memberId === focus.id))
+            .reduce((s, e) => s + e.points, 0);
+          return running;
         });
+        series = [
+          {
+            id: focus ? focus.id : 'team',
+            name: focus ? focus.name : 'الفريق',
+            color: focus ? colorOf(focus.id) : '#FF8A1F',
+            values,
+          },
+        ];
       }
 
       window.Charts.render($('chartHost'), {
         dates,
         series,
         mode: state.mode,
-        highlight: state.highlight,
+        smooth: state.mode === 'cumulative',
+        highlight: state.mode === 'cumulative' ? series[0].id : state.highlight,
         formatDate: (iso) => {
           const p = parseDate(iso);
           return `${p.d}/${p.m}`;
@@ -362,8 +383,8 @@
 
       $('chartHint').textContent =
         state.mode === 'daily'
-          ? 'مجموع نقاط الفريق في كل يوم — دوس على اسم عضو تشوف نقاطه لوحده.'
-          : 'دوس على اسم عضو تبرز خطه، ودوس تاني تلغي.';
+          ? 'مجموع نقاط الفريق في كل يوم. دوس على اسم عضو تشوفه لوحده.'
+          : 'دوس على اسم عضو تشوف خطه لوحده، ودوس تاني ترجع للفريق.';
 
       const legend = $('legend');
       legend.textContent = '';
@@ -393,11 +414,91 @@
       });
     }
 
-    const rows = rankRows(scoped);
-    renderRank($('monthList'), rows, (row) => openMember(row.id));
-    $('monthList').hidden = rows.length === 0;
-    $('monthEmpty').hidden = rows.length > 0;
-    $('monthTitle').textContent = state.month === 'all' ? 'إجمالي كل الشهور' : `نقاط ${monthLabel(state.month)}`;
+    const scopeTotals = totalsOf(scoped);
+    const scopeTotal = Array.from(scopeTotals.values()).reduce((a, b) => a + b, 0);
+    const entriesCount = scoped.length;
+    let top = null;
+    members.forEach((m) => {
+      const v = scopeTotals.get(m.id) || 0;
+      if (!top || v > top.v) top = { name: m.name, v };
+    });
+
+    $('chartDelta').textContent = `${nf.format(entriesCount)} حركة`;
+    if ($('chartTotal')) $('chartTotal').textContent = signed(scopeTotal);
+
+    const target = Math.max(1, 150 * Math.max(1, members.length));
+    const pct = Math.max(0, Math.min(100, Math.round((scopeTotal / target) * 100)));
+    const ring = $('kpiRing');
+    if (ring) {
+      ring.textContent = '';
+      const size = 108;
+      const stroke = 7;
+      const r = (size - stroke) / 2;
+      const c = 2 * Math.PI * r;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('width', String(size));
+      svg.setAttribute('height', String(size));
+      svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+      svg.style.transform = 'rotate(-90deg)';
+      const track = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      track.setAttribute('cx', String(size / 2));
+      track.setAttribute('cy', String(size / 2));
+      track.setAttribute('r', String(r));
+      track.setAttribute('fill', 'none');
+      const lightTheme = document.documentElement.dataset.theme === 'light';
+      track.setAttribute('stroke', lightTheme ? 'rgba(20,17,24,.14)' : 'rgba(255,243,224,.14)');
+      track.setAttribute('stroke-width', String(stroke));
+      track.setAttribute('stroke-dasharray', '2 5');
+      const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      arc.setAttribute('cx', String(size / 2));
+      arc.setAttribute('cy', String(size / 2));
+      arc.setAttribute('r', String(r));
+      arc.setAttribute('fill', 'none');
+      arc.setAttribute('stroke', '#FF8A1F');
+      arc.setAttribute('stroke-width', String(stroke));
+      arc.setAttribute('stroke-linecap', 'round');
+      arc.setAttribute('stroke-dasharray', String(c));
+      arc.setAttribute('stroke-dashoffset', String(c));
+      svg.append(track, arc);
+      ring.appendChild(svg);
+      const mid = document.createElement('div');
+      mid.className = 'ring-mid';
+      const p = document.createElement('div');
+      p.className = 'ring-pct';
+      p.textContent = pct + '%';
+      mid.appendChild(p);
+      ring.appendChild(mid);
+      const cap = document.createElement('div');
+      cap.className = 'ring-cap';
+      cap.textContent = `من هدف ${nf.format(target)} نقطة`;
+      ring.appendChild(cap);
+      requestAnimationFrame(() => {
+        arc.style.transition = 'stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)';
+        arc.setAttribute('stroke-dashoffset', String(c * (1 - pct / 100)));
+      });
+    }
+
+    const nums = $('kpiNumbers');
+    if (nums) {
+      nums.textContent = '';
+      const rowsData = [
+        ['إجمالي الفترة', signed(scopeTotal)],
+        ['أعلى عضو', top && top.v ? top.name : '—'],
+        ['عدد الحركات', nf.format(entriesCount)],
+      ];
+      rowsData.forEach(([k, v]) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const kk = document.createElement('span');
+        kk.className = 'k';
+        kk.textContent = k;
+        const vv = document.createElement('span');
+        vv.className = 'v';
+        vv.textContent = v;
+        row.append(kk, vv);
+        nums.appendChild(row);
+      });
+    }
   }
 
   /* ------------------------------ النشاط ------------------------------ */
@@ -558,41 +659,24 @@
     list.textContent = '';
     (state.data.members || []).forEach((m) => {
       const li = document.createElement('li');
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.value = m.name;
-      input.maxLength = 60;
-      input.setAttribute('aria-label', 'اسم العضو');
-      input.addEventListener('change', async () => {
-        const name = input.value.trim();
-        if (!name || name === m.name) return;
-        try {
-          state.data = await window.API.updateMember(m.id, { name });
-          afterData();
-          toast('اتحفظ الاسم');
-        } catch (err) {
-          input.value = m.name;
-          toast(err.message);
-        }
-      });
+      li.appendChild(avatarEl(m, 40));
 
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'icon-btn';
-      del.setAttribute('aria-label', `حذف ${m.name}`);
-      del.textContent = '×';
-      del.addEventListener('click', async () => {
-        if (!window.confirm(`حذف ${m.name}؟ كل نقاطه هتتشال معاه.`)) return;
-        try {
-          state.data = await window.API.deleteMember(m.id);
-          afterData();
-          toast('اتحذف');
-        } catch (err) {
-          toast(err.message);
-        }
-      });
+      const mid = document.createElement('div');
+      const nm = document.createElement('div');
+      nm.className = 'p-name';
+      nm.textContent = m.name;
+      const role = document.createElement('div');
+      role.className = 'p-role';
+      role.textContent = m.role || 'من غير مسمى';
+      mid.append(nm, role);
 
-      li.append(input, del);
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn tiny ghost';
+      edit.textContent = 'تعديل';
+      edit.addEventListener('click', () => openProfileEditor(m.id));
+
+      li.append(mid, edit);
       list.appendChild(li);
     });
     $('membersCount').textContent = `(${nf.format((state.data.members || []).length)})`;
@@ -607,32 +691,65 @@
   function openMember(id) {
     const m = memberById(id);
     if (!m) return;
-    $('memberSheetTitle').textContent = m.name;
-
-    const body = $('memberSheetBody');
-    body.textContent = '';
-
+    const rows = rankRows(state.data.entries);
+    const rank = rows.findIndex((r) => r.id === id) + 1;
+    const row = rows.find((r) => r.id === id) || { points: 0 };
     const entries = state.data.entries
       .filter((e) => e.memberId === id)
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-    const total = entries.reduce((sum, e) => sum + e.points, 0);
+
+    $('memberSheetTitle').textContent = 'البروفايل';
+    const body = $('memberSheetBody');
+    body.textContent = '';
 
     const head = document.createElement('div');
-    head.className = 'member-total';
-    const num = document.createElement('strong');
-    num.className = 'mt-num ' + ptsClass(total);
-    num.textContent = signed(total);
-    countUp(num, total, 60);
-    const caption = document.createElement('span');
-    caption.className = 'mt-cap';
-    caption.textContent = entries.length ? `${nf.format(entries.length)} حركة مسجّلة` : 'مفيش حركات لسه';
-    head.append(num, caption);
+    head.className = 'p-head';
+    const info = document.createElement('div');
+    const nm = document.createElement('div');
+    nm.className = 'p-name';
+    nm.textContent = m.name;
+    const role = document.createElement('div');
+    role.className = 'p-role';
+    role.textContent = m.role || 'عضو في الفريق';
+    info.append(nm, role);
+    head.append(avatarEl(m, 64), info);
     body.appendChild(head);
+
+    const stats = document.createElement('div');
+    stats.className = 'p-stats';
+    [
+      [signed(row.points), 'إجمالي النقاط'],
+      [rank ? String(rank) : '—', 'الترتيب'],
+      [nf.format(entries.length), 'حركة'],
+    ].forEach(([value, label]) => {
+      const box = document.createElement('div');
+      const n = document.createElement('div');
+      n.className = 'n';
+      n.textContent = value;
+      const l = document.createElement('div');
+      l.className = 'l';
+      l.textContent = label;
+      box.append(n, l);
+      stats.appendChild(box);
+    });
+    body.appendChild(stats);
+
+    const facts = [];
+    if (m.joinedAt) facts.push(`انضم ${dayLabelYear(m.joinedAt)}`);
+    if (row.last) facts.push(`آخر حركة ${dayLabel(row.last)}`);
+    if (m.notes) facts.push(m.notes);
+    if (facts.length) {
+      const meta = document.createElement('p');
+      meta.className = 'meta';
+      meta.style.margin = '0';
+      meta.textContent = facts.join(' · ');
+      body.appendChild(meta);
+    }
 
     if (entries.length) {
       const ul = document.createElement('ul');
       ul.className = 'mini';
-      entries.slice(0, 15).forEach((e) => {
+      entries.slice(0, 8).forEach((e) => {
         const li = document.createElement('li');
         const left = document.createElement('div');
         const reason = document.createElement('div');
@@ -649,9 +766,128 @@
         ul.appendChild(li);
       });
       body.appendChild(ul);
+    } else {
+      const empty = document.createElement('p');
+      empty.className = 'meta';
+      empty.style.margin = '0';
+      empty.textContent = 'لسه مفيش حركات للعضو ده.';
+      body.appendChild(empty);
+    }
+
+    if (state.admin) {
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn primary wide';
+      edit.textContent = 'تعديل البروفايل';
+      edit.addEventListener('click', () => openProfileEditor(id));
+      body.appendChild(edit);
     }
 
     openSheet('memberSheet');
+  }
+
+  /* --------------------------- تعديل البروفايل --------------------------- */
+
+  let photoDraft;
+
+  function renderPhotoPreview(photo) {
+    const prev = $('pfPreview');
+    prev.textContent = '';
+    if (photo) {
+      const img = document.createElement('img');
+      img.src = photo;
+      img.alt = '';
+      prev.appendChild(img);
+    } else {
+      prev.textContent = String($('pfName').value || '?').trim().charAt(0);
+    }
+  }
+
+  function openProfileEditor(id) {
+    const m = memberById(id);
+    if (!m) return;
+    photoDraft = undefined;
+    $('pfId').value = id;
+    $('pfName').value = m.name;
+    $('pfRole').value = m.role || '';
+    $('pfJoined').value = m.joinedAt || '';
+    $('pfNotes').value = m.notes || '';
+    $('pfErr').hidden = true;
+    renderPhotoPreview(m.photo || '');
+    closeSheet('memberSheet');
+    openSheet('profileEditSheet');
+  }
+
+  function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const size = 400;
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('الصورة مش مقروءة. جرّب صورة تانية.'));
+      };
+      img.src = url;
+    });
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    const id = $('pfId').value;
+    const name = $('pfName').value.trim();
+    const errEl = $('pfErr');
+    errEl.hidden = true;
+    if (!name) {
+      errEl.hidden = false;
+      errEl.textContent = 'الاسم مطلوب.';
+      return;
+    }
+    try {
+      let snapshot = await window.API.updateMember(id, {
+        name,
+        role: $('pfRole').value.trim(),
+        joinedAt: $('pfJoined').value || '',
+        notes: $('pfNotes').value.trim(),
+      });
+      if (photoDraft !== undefined) {
+        snapshot = await window.API.memberPhoto(id, photoDraft);
+      }
+      state.data = snapshot;
+      afterData();
+      closeSheet('profileEditSheet');
+      toast('اتحفظ البروفايل');
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      errEl.hidden = false;
+      errEl.textContent = err.message;
+    }
+  }
+
+  async function deleteMemberFromProfile() {
+    const id = $('pfId').value;
+    const m = memberById(id);
+    if (!m) return;
+    if (!window.confirm(`حذف ${m.name}؟ كل نقاطه هتتشال معاه.`)) return;
+    try {
+      state.data = await window.API.deleteMember(id);
+      afterData();
+      closeSheet('profileEditSheet');
+      toast('اتحذف');
+    } catch (err) {
+      if (!handleAuthError(err)) toast(err.message);
+    }
   }
 
   function openEdit(id) {
@@ -913,7 +1149,7 @@
     document.querySelectorAll('.view').forEach((v) => {
       v.hidden = v.id !== 'view-' + name;
     });
-    document.querySelectorAll('.tab').forEach((t) => {
+    document.querySelectorAll('.pill').forEach((t) => {
       t.classList.toggle('on', t.dataset.view === name);
     });
     if (name === 'admin') renderAdmin();
@@ -947,6 +1183,7 @@
       if (state.admin) {
         $('loginBtn').hidden = true;
         $('adminChip').hidden = false;
+        $('adminPill').hidden = false;
       }
       $('fDate').value = todayISO();
       afterData();
@@ -958,7 +1195,7 @@
   }
 
   function wire() {
-    document.querySelectorAll('.tab').forEach((tab) => {
+    document.querySelectorAll('.pill').forEach((tab) => {
       tab.addEventListener('click', () => setView(tab.dataset.view));
     });
     $('adminChip').addEventListener('click', () => setView('admin'));
@@ -968,7 +1205,27 @@
       setTimeout(() => $('loginPw').focus(), 50);
     });
     $('retryBtn').addEventListener('click', boot);
-    $('toPoints').addEventListener('click', () => setView('points'));
+    $('profileForm').addEventListener('submit', saveProfile);
+    $('pfDelete').addEventListener('click', deleteMemberFromProfile);
+    $('pfPhoto').addEventListener('change', async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      if (!file) return;
+      try {
+        photoDraft = await shrinkImage(file);
+        renderPhotoPreview(photoDraft);
+      } catch (err) {
+        $('pfErr').hidden = false;
+        $('pfErr').textContent = err.message;
+      }
+    });
+    $('pfPhotoClear').addEventListener('click', () => {
+      photoDraft = '';
+      renderPhotoPreview('');
+    });
+    $('pfName').addEventListener('input', () => {
+      if (photoDraft === '' || photoDraft === undefined) renderPhotoPreview('');
+    });
 
     $('modeSeg')
       .querySelectorAll('button')

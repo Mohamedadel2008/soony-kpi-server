@@ -15,7 +15,8 @@
 
 const path = require('path');
 const express = require('express');
-const { initDb } = require('./src/db');
+const dbm = require('./src/db');
+const { initDb } = dbm;
 const auth = require('./src/auth');
 const createApi = require('./src/api');
 
@@ -60,6 +61,19 @@ app.get(['/admin', '/admin/*', '/dashboard/admin'], (req, res) => {
 });
 
 app.use('/api', createApi(db));
+
+// صور الأعضاء: ملفات ثابتة تحت مجلد الرفع، بكاش طويل لأن الاسم بيتغير مع كل صورة.
+app.use(
+  '/uploads',
+  express.static(dbm.uploadsDir(), {
+    maxAge: '7d',
+    immutable: true,
+    setHeaders(res) {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    },
+  })
+);
 
 const publicDir = path.join(__dirname, 'public');
 app.use(

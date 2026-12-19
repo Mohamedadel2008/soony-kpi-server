@@ -1,6 +1,8 @@
 'use strict';
 
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const auth = require('./auth');
 const dbm = require('./db');
 const { hashPassword, verifyPassword } = require('./password');
@@ -149,6 +151,23 @@ module.exports = function createApi(db) {
     res.json(Object.assign({ ok: true }, snapshot()));
   });
 
+  /* --------------------------- بروفايل عضو --------------------------- */
+
+  router.get('/members/:id/profile', (req, res) => {
+    const member = dbm.getMember(db, req.params.id);
+    if (!member) return res.status(404).json({ error: 'not_found', message: 'العضو مش موجود.' });
+    const entries = db
+      .prepare(
+        'SELECT id, member_id, reason_id, points, entry_date, note, created_at ' +
+          'FROM entries WHERE member_id = ? ORDER BY entry_date DESC, created_at DESC LIMIT 60'
+      )
+      .all(member.id);
+    const totals = db
+      .prepare('SELECT COALESCE(SUM(points), 0) AS total, COUNT(*) AS count FROM entries WHERE member_id = ?')
+      .get(member.id);
+    res.json({ member, entries, total: totals.total, count: totals.count });
+  });
+
   /* ------------------------------ الأعضاء ------------------------------ */
 
   router.post('/admin/members', ...adminOnly, (req, res) => {
@@ -156,7 +175,10 @@ module.exports = function createApi(db) {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     if (!name || name.length > 60) return bad(res, 'اسم العضو مطلوب (أقل من 60 حرف).');
     const color = typeof body.color === 'string' && COLOR_RE.test(body.color) ? body.color.toLowerCase() : '#ff8a1f';
-    dbm.createMember(db, { name, color });
+    const role = typeof body.role === 'string' ? body.role.trim().slice(0, 60) : '';
+    const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 400) : '';
+    const joinedAt = typeof body.joinedAt === 'string' && isValidDate(body.joinedAt) ? body.joinedAt : '';
+    dbm.createMember(db, { name, color, role, notes, joinedAt });
     touch();
     res.status(201).json(Object.assign({ ok: true }, snapshot()));
   });
@@ -174,6 +196,18 @@ module.exports = function createApi(db) {
       patch.color = body.color.toLowerCase();
     }
     if (body.active !== undefined) patch.active = !!body.active;
+    if (body.role !== undefined) {
+      if (typeof body.role !== 'string' || body.role.length > 60) return bad(res, 'المسمى مش صالح.');
+      patch.role = body.role.trim();
+    }
+    if (body.notes !== undefined) {
+      if (typeof body.notes !== 'string' || body.notes.length > 400) return bad(res, 'الملاحظات طويلة.');
+      patch.notes = body.notes.trim();
+    }
+    if (body.joinedAt !== undefined) {
+      if (body.joinedAt !== '' && !isValidDate(body.joinedAt)) return bad(res, 'تاريخ الانضمام مش صالح.');
+      patch.joinedAt = body.joinedAt;
+    }
     if (!dbm.updateMember(db, req.params.id, patch)) {
       return res.status(404).json({ error: 'not_found', message: 'العضو مش موجود.' });
     }
@@ -187,6 +221,50 @@ module.exports = function createApi(db) {
     }
     touch();
     res.json(Object.assign({ ok: true }, snapshot()));
+  });
+
+  /* ----------------------------- الصورة ----------------------------- */
+
+  const PHOTO_MAX = 420 * 1024;
+
+  function sniffImage(buf) {
+    if (!buf || buf.length < 12) return null;
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png';
+    if (buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP') return 'webp';
+    return null;
+  }
+
+  function removePhotoFile(photo) {
+    if (!photo || !photo.startsWith('/uploads/')) return;
+    const file = path.join(dbm.uploadsDir(), path.basename(photo));
+    fs.promises.unlink(file).catch(() => {});
+  }
+
+  // الصورة بتوصل من المتصفح مصغّرة (400px) كـ data URL، والسيرفر بيتأكد من النوع والحجم.
+  router.post('/admin/members/:id/photo', ...adminOnly, (req, res) => {
+    const member = dbm.getMember(db, req.params.id);
+    if (!member) return res.status(404).json({ error: 'not_found', message: 'العضو مش موجود.' });
+    const data = req.body && req.body.data;
+    if (data === null || data === '') {
+      removePhotoFile(member.photo);
+      dbm.setMemberPhoto(db, member.id, '');
+      touch();
+      return res.json(Object.assign({ ok: true, photo: '' }, snapshot()));
+    }
+    if (typeof data !== 'string') return bad(res, 'صورة غير صالحة.');
+    const match = /^data:image\/(?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(data);
+    if (!match) return bad(res, 'الصورة لازم تكون JPG أو PNG أو WebP.');
+    const buf = Buffer.from(match[1], 'base64');
+    if (buf.length > PHOTO_MAX) return bad(res, 'الصورة كبيرة — خليها أقل من 400 كيلو.');
+    const ext = sniffImage(buf);
+    if (!ext) return bad(res, 'الملف مش صورة صالحة.');
+    const filename = `${member.id}-${Date.now()}.${ext}`;
+    fs.writeFileSync(path.join(dbm.uploadsDir(), filename), buf);
+    removePhotoFile(member.photo);
+    dbm.setMemberPhoto(db, member.id, `/uploads/${filename}`);
+    touch();
+    res.json(Object.assign({ ok: true, photo: `/uploads/${filename}` }, snapshot()));
   });
 
   /* --------------------------- كلمة السر --------------------------- */

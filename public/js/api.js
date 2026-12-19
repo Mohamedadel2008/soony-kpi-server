@@ -63,6 +63,10 @@
       color: m.color,
       active: m.active !== 0 && m.active !== false,
       sample: !!m.is_sample,
+      role: m.role || '',
+      photo: m.photo || '',
+      joinedAt: m.joined_at || '',
+      notes: m.notes || '',
     }));
     const entries = (payload.entries || []).map((e) => ({
       id: e.id,
@@ -151,6 +155,17 @@
     }).then(applySnapshot);
   }
 
+  function memberPhoto(id, data) {
+    return request(`/admin/members/${encodeURIComponent(id)}/photo`, {
+      method: 'POST',
+      body: { data },
+    }).then(applySnapshot);
+  }
+
+  function memberProfile(id) {
+    return request(`/members/${encodeURIComponent(id)}/profile`);
+  }
+
   function deleteMember(id) {
     return request(`/admin/members/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(applySnapshot);
   }
@@ -180,6 +195,8 @@
     deleteEntry,
     addMember,
     updateMember,
+    memberPhoto,
+    memberProfile,
     deleteMember,
     changePassword,
     clearSample,
