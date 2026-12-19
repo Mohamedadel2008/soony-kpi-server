@@ -9,11 +9,12 @@
   const $ = (id) => document.getElementById(id);
 
   const themeParam = new URLSearchParams(location.search).get('theme');
+  const LIGHT_THEME = themeParam === 'light';
   if (themeParam === 'light' || themeParam === 'dark') {
     document.documentElement.dataset.theme = themeParam;
   }
   const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-  const PALETTE = ['#FF8A1F', '#F7B928', '#F5A623', '#FFB067', '#FFD08A', '#C46A12', '#E97612'];
+  const PALETTE = ['#FF8A1F', '#F5A623', '#F7B928', '#E8610A', '#FFD27A', '#C46A12', '#E97612'];
   const nf = new Intl.NumberFormat('en-US');
 
   const state = {
@@ -454,38 +455,45 @@
       let series;
 
       if (state.mode === 'daily') {
-        const focus = state.highlight ? members.find((m) => m.id === state.highlight) : null;
         dates = realDates;
-        series = [
-          {
-            id: focus ? focus.id : 'team',
-            name: focus ? focus.name : 'الفريق',
-            color: focus ? colorOf(focus.id) : '#FF8A1F',
-            values: realDates.map((d) =>
-              scoped
-                .filter((e) => e.date === d && (!focus || e.memberId === focus.id))
-                .reduce((s, e) => s + e.points, 0)
-            ),
-          },
-        ];
+        series = members.map((m) => ({
+          id: m.id,
+          name: m.name,
+          color: colorOf(m.id),
+          weight: 2,
+          values: realDates.map((d) =>
+            scoped
+              .filter((e) => e.date === d && e.memberId === m.id)
+              .reduce((sum, e) => sum + e.points, 0)
+          ),
+        }));
       } else {
         dates = [dayBefore(realDates[0])].concat(realDates);
-        const focus = state.highlight ? members.find((m) => m.id === state.highlight) : null;
-        let running = 0;
-        const values = dates.map((d) => {
-          running += scoped
-            .filter((e) => e.date === d && (!focus || e.memberId === focus.id))
-            .reduce((s, e) => s + e.points, 0);
-          return running;
+        let teamRunning = 0;
+        const teamValues = dates.map((d) => {
+          teamRunning += scoped.filter((e) => e.date === d).reduce((sum, e) => sum + e.points, 0);
+          return teamRunning;
         });
         series = [
           {
-            id: focus ? focus.id : 'team',
-            name: focus ? focus.name : 'الفريق',
-            color: focus ? colorOf(focus.id) : '#FF8A1F',
-            values,
+            id: 'team',
+            name: 'الفريق',
+            color: LIGHT_THEME ? '#17131C' : '#F6F1EC',
+            weight: 3.2,
+            bubble: true,
+            values: teamValues,
           },
         ];
+        members.forEach((m) => {
+          let running = 0;
+          const values = dates.map((d) => {
+            running += scoped
+              .filter((e) => e.date === d && e.memberId === m.id)
+              .reduce((sum, e) => sum + e.points, 0);
+            return running;
+          });
+          series.push({ id: m.id, name: m.name, color: colorOf(m.id), weight: 2, values });
+        });
       }
 
       window.Charts.render($('chartHost'), {
@@ -493,7 +501,7 @@
         series,
         mode: state.mode,
         smooth: state.mode === 'cumulative',
-        highlight: state.mode === 'cumulative' ? series[0].id : state.highlight,
+        highlight: state.highlight,
         formatDate: (iso) => {
           const p = parseDate(iso);
           return `${p.d}/${p.m}`;
@@ -502,8 +510,8 @@
 
       $('chartHint').textContent =
         state.mode === 'daily'
-          ? 'مجموع نقاط الفريق في كل يوم. دوس على اسم عضو تشوفه لوحده.'
-          : 'دوس على اسم عضو تشوف خطه لوحده، ودوس تاني ترجع للفريق.';
+          ? 'كل عمود مجموعة نقاط عضو في اليوم. دوس على اسم عضو تبرز أعمدته.'
+          : 'كل الأعضاء على رسم واحد، والخط الفاتح إجمالي الفريق. دوس على اسم عضو تبرز خطه، ودوس تاني ترجع للكل.';
 
       const legend = $('legend');
       legend.textContent = '';

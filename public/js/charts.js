@@ -201,7 +201,7 @@
           d,
           fill: 'none',
           stroke: s.color,
-          'stroke-width': dim ? 2 : highlight === s.id ? 3.4 : 2.4,
+          'stroke-width': dim ? 2 : highlight === s.id ? (s.weight || 2) + 1.4 : (s.weight || 2.2),
           'stroke-linecap': 'round',
           'stroke-linejoin': 'round',
           opacity: dim ? 0.16 : 1,
@@ -228,17 +228,31 @@
 
         const ax = x(n - 1);
         const ay = y(s.values[n - 1]);
-        plot.appendChild(
-          el('path', {
-            d: `M ${(ax - 9).toFixed(2)} ${(ay - 4).toFixed(2)} L ${(ax - 2).toFixed(2)} ${ay.toFixed(2)} L ${(ax - 9).toFixed(2)} ${(ay + 4).toFixed(2)}`,
-            fill: 'none',
-            stroke: s.color,
-            'stroke-width': 2,
-            'stroke-linecap': 'round',
-            'stroke-linejoin': 'round',
-            opacity: dim ? 0.16 : 0.9,
-          })
-        );
+        if (s.bubble) {
+          plot.appendChild(
+            el('path', {
+              d: `M ${(ax - 9).toFixed(2)} ${(ay - 4).toFixed(2)} L ${(ax - 2).toFixed(2)} ${ay.toFixed(2)} L ${(ax - 9).toFixed(2)} ${(ay + 4).toFixed(2)}`,
+              fill: 'none',
+              stroke: s.color,
+              'stroke-width': 2,
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round',
+              opacity: dim ? 0.16 : 0.9,
+            })
+          );
+        } else {
+          plot.appendChild(
+            el('circle', {
+              cx: ax,
+              cy: ay,
+              r: 3.2,
+              fill: s.color,
+              stroke: LIGHT() ? '#FFFFFF' : '#14100E',
+              'stroke-width': 1.4,
+              opacity: dim ? 0.16 : 1,
+            })
+          );
+        }
 
         const showDots = (!highlight || highlight === s.id) && n <= 12;
         if (showDots) {
@@ -250,8 +264,10 @@
         }
       });
 
-      if (highlight) {
-        const s = series.find((item) => item.id === highlight);
+      const bubbleSeries = series.find((item) => item.bubble);
+      if (bubbleSeries) {
+        const s = bubbleSeries;
+        const dimBubble = highlight && highlight !== s.id;
         if (s && s.values[n - 1] !== 0) {
           const v = s.values[n - 1];
           const text = (v > 0 ? '+' : '') + nf.format(v);
@@ -266,6 +282,7 @@
               height: 21,
               rx: 10.5,
               fill: s.color,
+              opacity: dimBubble ? 0.3 : 1,
             })
           );
           plot.appendChild(
@@ -277,6 +294,7 @@
               'font-weight': '800',
               'text-anchor': 'middle',
               direction: 'ltr',
+              opacity: dimBubble ? 0.3 : 1,
             })
           );
         }
