@@ -90,7 +90,13 @@
   async function fetchBitmap(url) {
     if (!url) return null;
     try {
-      const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+      /* الصورة ممكن تكون اتخزنت قبل كده من <img> من غير هيدرز CORS،
+         فبنطلبها بعنوان جديد عشان نجيب نسخة فيها الهيدرز وتترسم في الكانفس. */
+      const bust = url.indexOf('?') === -1 ? '?' : '&';
+      const res = await fetch(`${url}${bust}_r=${Date.now()}`, {
+        mode: 'cors',
+        credentials: 'omit',
+      });
       if (!res.ok) return null;
       const blob = await res.blob();
       if (typeof createImageBitmap === 'function') return await createImageBitmap(blob);
