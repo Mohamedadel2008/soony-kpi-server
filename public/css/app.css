@@ -127,6 +127,21 @@ a { color: inherit; }
   letter-spacing: -0.02em;
 }
 
+/* الأرقام اللي لوحدها: اتجاه ltr عشان السالب والموجب يبانوا في مكانهم الصح */
+.pts,
+.item-pts,
+.m-pts,
+.pt-val,
+.val-chip,
+.hero-sub b,
+.legend .val,
+.alert-val b,
+.prog-cap,
+.prog-top b {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
 /* ------------------------------- الهيدر -------------------------------- */
 
 
@@ -1027,3 +1042,126 @@ html[data-theme='light'] .btn.ghost { background: rgba(20, 17, 24, 0.04); }
 #kpiMonthChips .chip { cursor: default; background: var(--surface); color: var(--ink); border-color: var(--line); font-weight: 600; }
 
 .pts-unit { font-size: 11px; font-weight: 500; color: var(--muted); margin-inline-start: 4px; letter-spacing: 0; }
+
+/* ------------------------------ هدف العضو ------------------------------ */
+
+.prog {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  max-width: 178px;
+}
+.prog .bar { margin-top: 0; height: 3px; flex: 1 1 auto; max-width: 100px; }
+.prog-cap {
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+}
+
+.prog-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-inner);
+  padding: 11px var(--s3);
+}
+.prog-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.prog-top span { font-size: var(--fs-micro); color: var(--muted); }
+.prog-top b {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.prog-block .bar { width: 100%; max-width: none; height: 4px; margin-top: 0; }
+
+/* ------------------------------- التنبيهات ------------------------------- */
+
+.alerts .card-title { margin-bottom: var(--s2); }
+
+.alerts-empty { font-size: var(--fs-label); color: var(--muted); line-height: 1.55; }
+
+.alert-group + .alert-group {
+  margin-top: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.alert-head {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--brand);
+  margin-bottom: 2px;
+}
+
+.alert-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 9px 0;
+  background: none;
+  border: 0;
+  text-align: right;
+  cursor: pointer;
+  border-radius: var(--r-inner);
+  transition: background 0.15s ease;
+}
+.alert-row:active { background: rgba(255, 255, 255, 0.03); }
+.alert-row + .alert-row { border-top: 1px solid var(--line); }
+.alert-nm { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.alert-name {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alert-sub {
+  font-size: var(--fs-micro);
+  color: var(--muted);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alert-val {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  flex: none;
+}
+.alert-val.minus { color: var(--danger); }
+.alert-val.muted { color: var(--ink-2); font-weight: 600; }
+
+/* ------------------------------ تقرير الأسبوع ------------------------------ */
+
+.report-card { display: flex; flex-direction: column; gap: var(--s3); }
+.report-card .meta { margin: 0; }
+.report-img {
+  width: 100%;
+  display: block;
+  border-radius: var(--r-inner);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.report-name {
+  font-size: var(--fs-micro);
+  color: var(--muted);
+  text-align: center;
+  word-break: break-all;
+}
+
+.alert-val { display: inline-flex; align-items: baseline; gap: 4px; }
+.alert-unit { font-size: var(--fs-micro); font-weight: 500; color: var(--muted); }
+.delta-pill b { font-weight: 700; }

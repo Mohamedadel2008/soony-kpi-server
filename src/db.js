@@ -155,6 +155,8 @@ function migrateMembers(db) {
   add('photo', "photo TEXT NOT NULL DEFAULT ''");
   add('joined_at', "joined_at TEXT NOT NULL DEFAULT ''");
   add('notes', "notes TEXT NOT NULL DEFAULT ''");
+  // هدف الشهر الشخصي لكل عضو. صفر معناها «مفيش هدف»، ومن غير شريط.
+  add('month_target', 'month_target INTEGER NOT NULL DEFAULT 0');
 }
 
 function uploadsDir() {
@@ -283,7 +285,10 @@ function seedSampleData(db) {
 
 function listMembers(db) {
   return db
-    .prepare('SELECT id, name, color, active, is_sample, role, photo, joined_at, notes FROM members ORDER BY active DESC, id ASC')
+    .prepare(
+      'SELECT id, name, color, active, is_sample, role, photo, joined_at, notes, month_target ' +
+        'FROM members ORDER BY active DESC, id ASC'
+    )
     .all();
 }
 
@@ -293,7 +298,10 @@ function memberExists(db, id) {
 
 function getMember(db, id) {
   return db
-    .prepare('SELECT id, name, color, active, is_sample, role, photo, joined_at, notes FROM members WHERE id = ?')
+    .prepare(
+      'SELECT id, name, color, active, is_sample, role, photo, joined_at, notes, month_target ' +
+        'FROM members WHERE id = ?'
+    )
     .get(id);
 }
 
@@ -310,11 +318,11 @@ function setMemberPhoto(db, id, photo) {
   db.prepare('UPDATE members SET photo = ? WHERE id = ?').run(photo || '', id);
 }
 
-function updateMember(db, id, { name, color, active, role, joinedAt, notes, photo }) {
+function updateMember(db, id, { name, color, active, role, joinedAt, notes, photo, monthTarget }) {
   const current = getMember(db, id);
   if (!current) return false;
   db.prepare(
-    'UPDATE members SET name = ?, color = ?, active = ?, role = ?, joined_at = ?, notes = ?, photo = ? WHERE id = ?'
+    'UPDATE members SET name = ?, color = ?, active = ?, role = ?, joined_at = ?, notes = ?, photo = ?, month_target = ? WHERE id = ?'
   ).run(
     name === undefined ? current.name : name,
     color === undefined ? current.color : color,
@@ -323,6 +331,7 @@ function updateMember(db, id, { name, color, active, role, joinedAt, notes, phot
     joinedAt === undefined ? current.joined_at : joinedAt,
     notes === undefined ? current.notes : notes,
     photo === undefined ? current.photo : photo,
+    monthTarget === undefined ? current.month_target : monthTarget,
     id
   );
   return true;

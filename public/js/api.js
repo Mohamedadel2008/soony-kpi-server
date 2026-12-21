@@ -75,6 +75,7 @@
       photo: m.photo || '',
       joinedAt: m.joined_at || '',
       notes: m.notes || '',
+      monthTarget: Number(m.month_target || 0) || 0,
     }));
     const entries = (payload.entries || []).map((e) => ({
       id: e.id,

@@ -248,6 +248,14 @@ module.exports = function createApi(db) {
       if (body.joinedAt !== '' && !isValidDate(body.joinedAt)) return bad(res, 'تاريخ الانضمام مش صالح.');
       patch.joinedAt = body.joinedAt;
     }
+    if (body.monthTarget !== undefined) {
+      const raw = body.monthTarget;
+      const value = raw === '' || raw === null ? 0 : Number(raw);
+      if (!Number.isFinite(value) || value < 0 || value > 100000 || !Number.isInteger(value)) {
+        return bad(res, 'هدف العضو لازم يكون رقم صحيح من 0 لـ 100000.');
+      }
+      patch.monthTarget = value;
+    }
     if (!dbm.updateMember(db, req.params.id, patch)) {
       return res.status(404).json({ error: 'not_found', message: 'العضو مش موجود.' });
     }

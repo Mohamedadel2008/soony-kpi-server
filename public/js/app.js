@@ -259,13 +259,22 @@
         nm.appendChild(sub);
       }
 
-      const bar = document.createElement('span');
-      bar.className = 'bar';
-      const fill = document.createElement('i');
-      const peak = Math.max(1, opts.peak || 1);
-      fill.style.width = Math.round((Math.max(0, row.points) / peak) * 100) + '%';
-      bar.appendChild(fill);
-      nm.appendChild(bar);
+      /* هدف الشهر الشخصي: شريط رفيع + «12 / 20». من غير هدف مفيش شريط خالص. */
+      if (row.target > 0) {
+        const prog = document.createElement('span');
+        prog.className = 'prog';
+        const pbar = document.createElement('span');
+        pbar.className = 'bar';
+        const pfill = document.createElement('i');
+        pfill.style.width = Math.max(0, Math.min(100, Math.round((row.points / row.target) * 100))) + '%';
+        pbar.appendChild(pfill);
+        const cap = document.createElement('span');
+        cap.className = 'prog-cap';
+        cap.setAttribute('dir', 'ltr');
+        cap.textContent = `${nf.format(Math.max(0, row.points))} / ${nf.format(row.target)}`;
+        prog.append(pbar, cap);
+        nm.appendChild(prog);
+      }
 
       const pts = document.createElement('span');
       pts.className = 'pts ' + ptsClass(row.points);
@@ -305,6 +314,7 @@
         color: colorOf(m.id),
         role: m.role || '',
         photo: assetUrl(m.photo || ''),
+        target: Number(m.monthTarget || 0) || 0,
         last: last.get(m.id) || null,
       }))
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'ar'));
@@ -404,7 +414,13 @@
       } else {
         delta.hidden = false;
         delta.className = 'delta-pill ' + (weekPts > 0 ? 'plus' : 'minus');
-        delta.textContent = `${signed(weekPts)} في 7 أيام`;
+        delta.textContent = '';
+        const num = document.createElement('b');
+        num.setAttribute('dir', 'ltr');
+        num.textContent = signed(weekPts);
+        const txt = document.createElement('span');
+        txt.textContent = 'في 7 أيام';
+        delta.append(num, txt);
       }
     }
 
@@ -993,9 +1009,268 @@
     const hasSample =
       (state.data.members || []).some((m) => m.sample) || (state.data.entries || []).some((e) => e.sample);
     $('clearSampleBtn').hidden = !hasSample;
+    renderAlerts();
+  }
+
+  /* ------------------------------ التنبيهات ------------------------------ */
+
+  function daysBetween(fromIso, toIso) {
+    const a = new Date(`${fromIso}T00:00:00Z`).getTime();
+    const b = new Date(`${toIso}T00:00:00Z`).getTime();
+    return Math.round((b - a) / 86400000);
+  }
+
+  function alertRow(opts) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'alert-row';
+    const nm = document.createElement('span');
+    nm.className = 'alert-nm';
+    const name = document.createElement('span');
+    name.className = 'alert-name';
+    name.textContent = opts.title;
+    nm.appendChild(name);
+    if (opts.sub) {
+      const sub = document.createElement('span');
+      sub.className = 'alert-sub';
+      sub.textContent = opts.sub;
+      nm.appendChild(sub);
+    }
+    const val = document.createElement('span');
+    val.className = 'alert-val' + (opts.valueClass ? ' ' + opts.valueClass : '');
+    if (opts.unit) {
+      /* الرقم على اليمين والوحدة على الشمال، زي ما العربي بيتقري */
+      const num = document.createElement('b');
+      num.setAttribute('dir', 'ltr');
+      num.textContent = opts.value;
+      const unit = document.createElement('span');
+      unit.className = 'alert-unit';
+      unit.textContent = opts.unit;
+      val.append(num, unit);
+    } else {
+      val.setAttribute('dir', 'ltr');
+      val.textContent = opts.value;
+    }
+    btn.append(nm, val);
+    btn.addEventListener('click', () => openMember(opts.memberId));
+    return btn;
+  }
+
+  function alertGroup(label, rows) {
+    const box = document.createElement('div');
+    box.className = 'alert-group';
+    const head = document.createElement('div');
+    head.className = 'alert-head';
+    head.textContent = label;
+    box.appendChild(head);
+    rows.forEach((r) => box.appendChild(r));
+    return box;
+  }
+
+  function renderAlerts() {
+    const body = $('alertsBody');
+    if (!body || !state.data) return;
+    body.textContent = '';
+
+    const today = todayISO();
+    const cm = state.data.currentMonth || monthKey(today);
+    const members = activeMembers();
+    const byId = new Map(members.map((m) => [m.id, m]));
+
+    /* خصومات الشهر: مجموع النقاط السالبة لكل عضو، وآخر بند اتخصم منه. */
+    const deductions = new Map();
+    const lastSeen = new Map();
+    state.data.entries.forEach((e) => {
+      if (!byId.has(e.memberId)) return;
+      const current = lastSeen.get(e.memberId);
+      if (!current || e.date > current) lastSeen.set(e.memberId, e.date);
+      if (e.points >= 0 || monthKey(e.date) !== cm) return;
+      const row = deductions.get(e.memberId) || { points: 0, count: 0, reason: '', date: '' };
+      row.points += e.points;
+      row.count += 1;
+      if (!row.date || e.date >= row.date) {
+        row.date = e.date;
+        row.reason = reasonLabel(e.reasonId);
+      }
+      deductions.set(e.memberId, row);
+    });
+
+    /* آخر حركة لكل عضو: 3 أيام أو أكتر = تنبيه. */
+    const stale = [];
+    members.forEach((m) => {
+      const day = lastSeen.get(m.id);
+      if (!day) {
+        stale.push({ m, days: null });
+        return;
+      }
+      const days = daysBetween(day, today);
+      if (days >= 3) stale.push({ m, days });
+    });
+    stale.sort((a, b) => (b.days === null ? 9999 : b.days) - (a.days === null ? 9999 : a.days));
+
+    if (!deductions.size && !stale.length) {
+      const quiet = document.createElement('p');
+      quiet.className = 'alerts-empty';
+      quiet.textContent = 'مفيش تنبيهات دلوقتي — مفيش خصومات الشهر ده، وكل الأعضاء مسجّلين في آخر 3 أيام.';
+      body.appendChild(quiet);
+      return;
+    }
+
+    if (deductions.size) {
+      const rows = Array.from(deductions.entries())
+        .sort((a, b) => a[1].points - b[1].points)
+        .map(([id, d]) => {
+          const m = byId.get(id);
+          const sub = d.reason + (d.count > 1 ? ` · ${nf.format(d.count)} خصومات` : '');
+          return alertRow({
+            memberId: id,
+            title: m ? m.name : '',
+            sub,
+            value: signed(d.points),
+            valueClass: 'minus',
+          });
+        });
+      body.appendChild(alertGroup('خصومات الشهر', rows));
+    }
+
+    if (stale.length) {
+      const rows = stale.map(({ m, days }) =>
+        alertRow({
+          memberId: m.id,
+          title: m.name,
+          sub: days === null ? 'لسه مفيش أي حركة' : `آخر حركة من ${nf.format(days)} ${arNoun(days, ['يوم', 'يومين', 'أيام', 'يوم'])}`,
+          value: days === null ? '—' : nf.format(days),
+          unit: days === null ? '' : arNoun(days, ['يوم', 'يومين', 'أيام', 'يوم']),
+          valueClass: 'muted',
+        })
+      );
+      body.appendChild(alertGroup('من غير حركة 3 أيام', rows));
+    }
+  }
+
+  /* ------------------------------ تقرير الأسبوع ------------------------------ */
+
+  function buildReportData() {
+    const today = todayISO();
+    const start = isoShift(today, -6);
+    const cm = (state.data && state.data.currentMonth) || monthKey(today);
+    const ids = new Set(activeMembers().map((m) => m.id));
+    const week = state.data.entries.filter(
+      (e) => ids.has(e.memberId) && e.date >= start && e.date <= today
+    );
+    const totals = totalsOf(week);
+    const rows = activeMembers()
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        points: totals.get(m.id) || 0,
+        initial: String(m.name || '?').trim().charAt(0),
+        color: colorOf(m.id),
+        photo: assetUrl(m.photo || ''),
+      }))
+      .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'ar'));
+
+    const mark = document.querySelector('img.mark');
+    return {
+      monthName: monthLabel(cm),
+      weekRange: `${start.replace(/-/g, '/')} – ${today.replace(/-/g, '/')}`,
+      weekLabel: 'آخر 7 أيام',
+      teamPoints: rows.reduce((sum, r) => sum + r.points, 0),
+      entryCount: week.length,
+      topName: rows.length && rows[0].points > 0 ? rows[0].name : '',
+      top: rows.slice(0, 3),
+      logoUrl: mark ? mark.src : '',
+      fileName: `soony-week-${start}_${today}.png`,
+    };
+  }
+
+  async function openReport() {
+    const btn = $('reportBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'بجهّز الصورة…';
+    }
+    try {
+      const data = buildReportData();
+      const result = await window.WeeklyReport.build(data);
+      const url = URL.createObjectURL(result.blob);
+      const body = $('reportBody');
+      body.textContent = '';
+
+      const img = document.createElement('img');
+      img.className = 'report-img';
+      img.src = url;
+      img.alt = 'تقرير الأسبوع';
+      body.appendChild(img);
+
+      const name = document.createElement('p');
+      name.className = 'meta report-name';
+      name.setAttribute('dir', 'ltr');
+      name.textContent = data.fileName;
+      body.appendChild(name);
+
+      const download = document.createElement('a');
+      download.className = 'btn primary wide';
+      download.href = url;
+      download.download = data.fileName;
+      download.textContent = 'تنزيل الصورة';
+      body.appendChild(download);
+
+      const file = new File([result.blob], data.fileName, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        const share = document.createElement('button');
+        share.type = 'button';
+        share.className = 'btn ghost wide';
+        share.textContent = 'مشاركة';
+        share.addEventListener('click', async () => {
+          try {
+            await navigator.share({ files: [file], title: 'تقرير الأسبوع' });
+          } catch (err) {
+            /* المستخدم قفل المشاركة — مش خطأ */
+          }
+        });
+        body.appendChild(share);
+      }
+
+      openSheet('reportSheet');
+    } catch (err) {
+      toast(err && err.message ? err.message : 'مش قادر أجهّز التقرير. جرّب تاني.');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'تجهيز صورة التقرير';
+      }
+    }
   }
 
   /* ------------------------------ الشيتات ------------------------------ */
+
+  function targetBlock(points, target) {
+    const box = document.createElement('div');
+    box.className = 'prog-block';
+    const top = document.createElement('div');
+    top.className = 'prog-top';
+    const label = document.createElement('span');
+    label.textContent = 'هدف الشهر';
+    const val = document.createElement('b');
+    val.setAttribute('dir', 'ltr');
+    val.textContent = `${nf.format(Math.max(0, points))} / ${nf.format(target)}`;
+    top.append(label, val);
+    const bar = document.createElement('span');
+    bar.className = 'bar';
+    const fill = document.createElement('i');
+    fill.style.width = Math.max(0, Math.min(100, Math.round((points / target) * 100))) + '%';
+    bar.appendChild(fill);
+    box.append(top, bar);
+    return box;
+  }
+
+  function monthPointsOf(id) {
+    const cm = (state.data && state.data.currentMonth) || monthKey(todayISO());
+    return state.data.entries
+      .filter((e) => e.memberId === id && monthKey(e.date) === cm)
+      .reduce((sum, e) => sum + e.points, 0);
+  }
 
   function openMember(id) {
     const m = memberById(id);
@@ -1042,6 +1317,8 @@
       stats.appendChild(box);
     });
     body.appendChild(stats);
+
+    if (m.monthTarget > 0) body.appendChild(targetBlock(monthPointsOf(id), m.monthTarget));
 
     const facts = [];
     if (m.joinedAt) facts.push(`انضم ${dayLabelYear(m.joinedAt)}`);
@@ -1121,6 +1398,7 @@
     $('pfRole').value = m.role || '';
     $('pfJoined').value = m.joinedAt || '';
     $('pfNotes').value = m.notes || '';
+    $('pfTarget').value = m.monthTarget > 0 ? String(m.monthTarget) : '';
     $('pfErr').hidden = true;
     renderPhotoPreview(m.photo || '');
     closeSheet('memberSheet');
@@ -1169,6 +1447,7 @@
         role: $('pfRole').value.trim(),
         joinedAt: $('pfJoined').value || '',
         notes: $('pfNotes').value.trim(),
+        monthTarget: $('pfTarget').value === '' ? 0 : Number($('pfTarget').value),
       });
       if (photoDraft !== undefined) {
         snapshot = await window.API.memberPhoto(id, photoDraft);
@@ -1565,6 +1844,7 @@
       }
     });
     $('profileForm').addEventListener('submit', saveProfile);
+    if ($('reportBtn')) $('reportBtn').addEventListener('click', openReport);
     $('pfDelete').addEventListener('click', deleteMemberFromProfile);
     $('pfPhoto').addEventListener('change', async (ev) => {
       const file = ev.target.files && ev.target.files[0];

@@ -78,7 +78,7 @@
         @keyframes splash-fade { to { opacity: 0; } }
       }
     </style>
-    <link rel="stylesheet" href="css/app.css?v=21" />
+    <link rel="stylesheet" href="css/app.css?v=22" />
   </head>
   <body class="is-loading is-booting">
     <div id="splash" aria-hidden="true">
@@ -236,6 +236,11 @@
         <h1 class="title">الإدارة</h1>
         <p class="meta">سجّل حركة، وعدّل بروفايلات الفريق.</p>
 
+        <section class="card alerts" id="alertsCard" aria-live="polite">
+          <h2 class="card-title">تنبيهات</h2>
+          <div id="alertsBody"></div>
+        </section>
+
         <form class="form card" id="addForm" autocomplete="off">
           <h2 class="card-title">حركة جديدة</h2>
           <div class="field">
@@ -273,6 +278,12 @@
           </div>
           <button type="submit" class="btn ghost wide">حفظ الهدف</button>
         </form>
+
+        <section class="card report-card">
+          <h2 class="card-title">تقرير الأسبوع</h2>
+          <p class="meta">صورة جاهزة للمشاركة في جروب الفريق: نقاط الأسبوع، أعلى ثلاثة، وشعار سوني.</p>
+          <button type="button" class="btn ghost wide" id="reportBtn">تجهيز صورة التقرير</button>
+        </section>
 
         <h2 class="sec">بروفايلات الأعضاء</h2>
         <ul class="people card list-card" id="memberList"></ul>
@@ -359,6 +370,10 @@
               <input id="pfJoined" type="date" />
             </div>
             <div class="field">
+              <label for="pfTarget">هدف الشهر الشخصي (اختياري)</label>
+              <input id="pfTarget" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="مثال: 20" />
+            </div>
+            <div class="field">
               <label for="pfNotes">ملاحظات</label>
               <input id="pfNotes" type="text" maxlength="400" placeholder="اختياري" />
             </div>
@@ -381,6 +396,20 @@
           </button>
         </div>
         <div class="sheet-body" id="monthSheetBody"></div>
+      </div>
+    </div>
+
+    <!-- تقرير الأسبوع -->
+    <div class="sheet-wrap" id="reportSheet" hidden>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="reportSheetTitle">
+        <div class="sheet-head">
+          <h2 id="reportSheetTitle">تقرير الأسبوع</h2>
+          <button type="button" class="icon-btn" data-close aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="sheet-body" id="reportBody"></div>
       </div>
     </div>
 
@@ -450,9 +479,10 @@
 
     <div class="toast" id="toast" hidden></div>
 
-    <script src="js/site-config.js?v=21" defer></script>
-    <script src="js/api.js?v=21" defer></script>
-    <script src="js/charts.js?v=21" defer></script>
-    <script src="js/app.js?v=21" defer></script>
+    <script src="js/site-config.js?v=22" defer></script>
+    <script src="js/api.js?v=22" defer></script>
+    <script src="js/charts.js?v=22" defer></script>
+    <script src="js/report.js?v=22" defer></script>
+    <script src="js/app.js?v=22" defer></script>
   </body>
 </html>

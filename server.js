@@ -36,7 +36,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; " +
       "script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; " +
       "frame-ancestors 'self'"
   );
