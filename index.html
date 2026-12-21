@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B0A0A" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>فريق سوني · النقاط</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <style>
+      /* سبلاش البداية: ستايل مضمّن عشان يترسم قبل أي ملف تاني */
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        /* السبلاش بيختفي من غير JS خالص: التوقيت كله في CSS */
+        animation: splash-hide 0s linear 1.28s forwards;
+      }
+      #splash::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: #0b0a0a;
+        animation: splash-bg-out 0.2s ease 1s forwards;
+      }
+      #splash .splash-orb {
+        position: relative;
+        z-index: 1;
+        width: 104px;
+        height: 104px;
+        display: block;
+        transform-origin: center;
+        animation: splash-in 0.24s cubic-bezier(0.22, 0.61, 0.36, 1) both,
+          orb-settle 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) 1s forwards;
+      }
+      #splash .splash-orb img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        border-radius: 50%;
+      }
+      /* شعار الهيدر بيستنى لحد ما شعار السبلاش يوصل مكانه */
+      img.mark {
+        opacity: 1;
+      }
+      body.is-booting img.mark {
+        opacity: 0;
+        animation: mark-in 0.18s ease 1.2s forwards;
+      }
+      @keyframes splash-in {
+        from { opacity: 0; transform: scale(0.94); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      /* الشعار بينزل لمكانه في الهيدر: أعلى اليمين، بنفس مقاسه هناك */
+      @keyframes orb-settle {
+        to {
+          transform: translate(calc(50vw - 31px), calc(36px - 50vh)) scale(0.289);
+          opacity: 0;
+        }
+      }
+      @keyframes splash-bg-out {
+        to { opacity: 0; }
+      }
+      @keyframes splash-hide {
+        to { visibility: hidden; }
+      }
+      @keyframes mark-in {
+        to { opacity: 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash .splash-orb { animation: splash-fade 0.2s ease 1s forwards; }
+        body.is-booting img.mark { animation: mark-in 0.18s ease 1.16s forwards; }
+        @keyframes splash-fade { to { opacity: 0; } }
+      }
+    </style>
+    <link rel="stylesheet" href="css/app.css?v=22" />
+  </head>
+  <body class="is-loading is-booting">
+    <div id="splash" aria-hidden="true">
+      <div class="splash-orb"><img src="img/logo.png" alt="" width="104" height="104" /></div>
+    </div>
+    <header class="topbar">
+      <div class="load-bar" aria-hidden="true"></div>
+      <div class="topbar-row">
+        <div class="brand-block">
+          <img class="mark" src="img/logo.png" alt="" width="30" height="30" decoding="async" />
+          <div class="brand">
+            <strong>فريق سوني</strong>
+            <span id="headSub">بيتحمّل…</span>
+          </div>
+        </div>
+        <div class="head-actions">
+          <button type="button" class="chip-admin" id="adminChip" hidden>مدير</button>
+          <button type="button" class="icon-btn" id="loginBtn" aria-label="دخول المدير" title="دخول المدير">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="2.2" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <nav class="nav-capsule" id="navPills" aria-label="أقسام الموقع">
+        <button type="button" class="pill on" data-view="team" title="الفريق">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15.5 19v-1.4a3.5 3.5 0 0 0-3.5-3.5H7a3.5 3.5 0 0 0-3.5 3.5V19" />
+            <circle cx="9.5" cy="7.6" r="3.1" />
+            <path d="M20.5 19v-1.3a3.3 3.3 0 0 0-2.6-3.2M15.2 5.1a3.1 3.1 0 0 1 0 5.5" />
+          </svg>
+          <span>الفريق</span>
+        </button>
+        <button type="button" class="pill" data-view="kpi" title="المؤشرات">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19h16" />
+            <path d="M6.5 15.5l4-5 3 2.6 4.5-6" />
+          </svg>
+          <span>مؤشرات</span>
+        </button>
+        <button type="button" class="pill" data-view="activity" title="النشاط">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12h3.6l2-5 3 10 2.4-6 1.8 3H21" />
+          </svg>
+          <span>نشاط</span>
+        </button>
+        <button type="button" class="pill" data-view="points" title="النقاط">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 6.5h11M9 12h11M9 17.5h11" />
+            <circle cx="4.6" cy="6.5" r="1.3" fill="currentColor" stroke="none" />
+            <circle cx="4.6" cy="12" r="1.3" fill="currentColor" stroke="none" />
+            <circle cx="4.6" cy="17.5" r="1.3" fill="currentColor" stroke="none" />
+          </svg>
+          <span>نقاط</span>
+        </button>
+        <button type="button" class="pill" data-view="admin" id="adminPill" title="الإدارة" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 8h9M18 8h2M4 16h4M12 16h8" />
+            <circle cx="15.5" cy="8" r="2.1" />
+            <circle cx="9.5" cy="16" r="2.1" />
+          </svg>
+          <span>إدارة</span>
+        </button>
+      </nav>
+    </header>
+
+    <main class="page">
+      <div class="banner" id="errBanner" hidden>
+        <span id="errText">مش قادر أحمّل البيانات.</span>
+        <button type="button" class="btn tiny" id="retryBtn">جرّب تاني</button>
+      </div>
+
+      <!-- ============================ الفريق ============================ -->
+      <section class="view" id="view-team">
+        <article class="card hero" id="heroCard">
+          <div class="hero-cap">إجمالي نقاط الفريق</div>
+          <div class="hero-top">
+            <div class="hero-num"><span id="heroTotal">0</span><small>نقطة</small></div>
+            <span class="delta-pill" id="heroDelta" hidden></span>
+          </div>
+          <div class="hero-spark" id="heroSpark" aria-hidden="true"></div>
+          <div class="hero-sub">
+            <div><b id="heroMembers">0</b><span id="heroMembersLabel">عضو</span></div>
+            <div><b id="heroMonth">0</b><span id="heroMonthLabel">حركة هذا الشهر</span></div>
+          </div>
+        </article>
+        <h2 class="sec">ترتيب الفريق</h2>
+        <ol class="rank card list-card" id="rankList"></ol>
+        <p class="empty card" id="teamEmpty" hidden>لسه مفيش حد في الفريق. ضيف الأعضاء من الإدارة وهتلاقيهم هنا بالترتيب.</p>
+        <h2 class="sec" id="archiveTitle" hidden>الشهور السابقة</h2>
+        <ol class="archive card list-card" id="archiveList" hidden></ol>
+      </section>
+
+      <!-- =========================== المؤشرات =========================== -->
+      <section class="view" id="view-kpi" hidden>
+        <h1 class="title">المؤشرات</h1>
+        <div class="chips" id="kpiMonthChips">
+          <span class="chip on" id="kpiMonthLabel">—</span>
+        </div>
+        <article class="card chart-card">
+          <div class="card-head">
+            <h2>نقاط الفريق</h2>
+            <div class="seg" id="modeSeg" role="group" aria-label="طريقة العرض">
+              <button type="button" data-mode="cumulative" class="on">تراكمي</button>
+              <button type="button" data-mode="daily">كل يوم</button>
+            </div>
+          </div>
+          <div class="chart" id="chartHost" role="img" aria-label="تطوّر نقاط الفريق"></div>
+          <div class="legend" id="legend"></div>
+          <p class="hint" id="chartHint"></p>
+        </article>
+        <article class="card" id="kpiStatsCard" hidden>
+          <h2 class="card-title">أرقام الفترة</h2>
+          <div class="p-stats">
+            <div>
+              <div class="n" id="kpiStatPoints">—</div>
+              <div class="l">إجمالي النقاط</div>
+            </div>
+            <div>
+              <div class="n" id="kpiStatMoves">—</div>
+              <div class="l" id="kpiStatMovesLabel">حركة</div>
+            </div>
+            <div>
+              <div class="n" id="kpiStatTop">—</div>
+              <div class="l">أعلى عضو</div>
+            </div>
+          </div>
+        </article>
+        <p class="empty card" id="kpiEmpty" hidden>مفيش نقاط في الشهر ده. سجّل أول حركة من الإدارة.</p>
+        <article class="card ring-card" hidden>
+          <h2 class="card-title">إنجاز الشهر</h2>
+          <div class="ring-wrap" id="kpiRing"></div>
+        </article>
+      </section>
+
+      <!-- ============================ النشاط ============================ -->
+      <section class="view" id="view-activity" hidden>
+        <h1 class="title">النشاط</h1>
+        <p class="meta">كل حركة اتسجلت، الأحدث الأول.</p>
+        <ul class="feed card list-card" id="feed"></ul>
+        <p class="empty card" id="feedEmpty" hidden>لسه مفيش حركات. أول ما حد ياخد أو يخسر نقاط، هتلاقي كل حركة هنا بتفاصيلها.</p>
+      </section>
+
+      <!-- ============================ النقاط ============================ -->
+      <section class="view" id="view-points" hidden>
+        <h1 class="title">النقاط</h1>
+        <p class="meta">دي النقاط اللي بتتحسب لكل بند.</p>
+        <ul class="points card list-card" id="pointsList"></ul>
+        <p class="foot">«مخصص» المدير هو اللي بيحدد نقاطه، ولازم يكتب السبب.</p>
+      </section>
+
+      <!-- ============================ الإدارة ============================ -->
+      <section class="view" id="view-admin" hidden>
+        <h1 class="title">الإدارة</h1>
+        <p class="meta">سجّل حركة، وعدّل بروفايلات الفريق.</p>
+
+        <section class="card alerts" id="alertsCard" aria-live="polite">
+          <h2 class="card-title">تنبيهات</h2>
+          <div id="alertsBody"></div>
+        </section>
+
+        <form class="form card" id="addForm" autocomplete="off">
+          <h2 class="card-title">حركة جديدة</h2>
+          <div class="field">
+            <label for="fMember">العضو</label>
+            <select id="fMember"></select>
+          </div>
+          <div class="field">
+            <div class="label-row">
+              <label for="fReason">البند</label>
+              <span class="val-chip" id="fValue" aria-live="polite">—</span>
+            </div>
+            <select id="fReason"></select>
+          </div>
+          <div class="field" id="fPointsWrap" hidden>
+            <label for="fPoints">النقاط</label>
+            <input id="fPoints" type="number" inputmode="numeric" step="1" min="-1000" max="1000" placeholder="مثال: 7" />
+          </div>
+          <div class="field">
+            <label for="fDate">التاريخ</label>
+            <input id="fDate" type="date" />
+          </div>
+          <div class="field">
+            <label for="fNote" id="fNoteLabel">ملاحظة (اختياري)</label>
+            <input id="fNote" type="text" maxlength="200" placeholder="مثال: 3 ريلز + تفاعل" />
+          </div>
+          <p class="err" id="addErr" hidden></p>
+          <button type="submit" class="btn primary wide" id="saveBtn">حفظ</button>
+        </form>
+
+        <form class="form card" id="targetForm" autocomplete="off">
+          <h2 class="card-title">هدف الشهر (اختياري)</h2>
+          <div class="field">
+            <label for="targetInput">لو حطيت رقم، الدايرة في المؤشرات هتقيس عليه. سيبها فاضية تختفي.</label>
+            <input id="targetInput" type="number" inputmode="numeric" min="0" max="100000" placeholder="مثال: 200" />
+          </div>
+          <button type="submit" class="btn ghost wide">حفظ الهدف</button>
+        </form>
+
+        <section class="card report-card">
+          <h2 class="card-title">تقرير الأسبوع</h2>
+          <p class="meta">صورة جاهزة للمشاركة في جروب الفريق: نقاط الأسبوع، أعلى ثلاثة، وشعار سوني.</p>
+          <button type="button" class="btn ghost wide" id="reportBtn">تجهيز صورة التقرير</button>
+        </section>
+
+        <h2 class="sec">بروفايلات الأعضاء</h2>
+        <ul class="people card list-card" id="memberList"></ul>
+        <form class="inline" id="addMemberForm">
+          <input id="newMemberName" type="text" maxlength="60" placeholder="اسم عضو جديد" />
+          <button class="btn tiny" type="submit">إضافة</button>
+        </form>
+        <p class="meta" id="membersCount" hidden></p>
+
+        <details class="fold">
+          <summary>كلمة السر</summary>
+          <div class="fold-body">
+            <form class="form" id="pwForm" autocomplete="off">
+              <div class="field">
+                <label for="pwCurrent">الحالية</label>
+                <input id="pwCurrent" type="password" autocomplete="current-password" />
+              </div>
+              <div class="field">
+                <label for="pwNew">الجديدة (8 حروف على الأقل)</label>
+                <input id="pwNew" type="password" autocomplete="new-password" minlength="8" />
+              </div>
+              <p class="err" id="pwErr" hidden></p>
+              <button class="btn primary" type="submit">تغيير</button>
+            </form>
+          </div>
+        </details>
+
+        <details class="fold">
+          <summary>بيانات وخروج</summary>
+          <div class="fold-body">
+            <button class="btn ghost wide" type="button" id="csvBtn">تنزيل CSV</button>
+            <button class="btn ghost wide" type="button" id="clearSampleBtn" hidden>مسح البيانات التجريبية</button>
+            <button class="btn ghost wide" type="button" id="logoutBtn">تسجيل الخروج</button>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <!-- بروفايل عضو -->
+    <div class="sheet-wrap" id="memberSheet" hidden>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="memberSheetTitle">
+        <div class="sheet-head">
+          <h2 id="memberSheetTitle">—</h2>
+          <button type="button" class="icon-btn" data-close aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="sheet-body" id="memberSheetBody"></div>
+      </div>
+    </div>
+
+    <!-- تعديل بروفايل -->
+    <div class="sheet-wrap" id="profileEditSheet" hidden>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle">
+        <div class="sheet-head">
+          <h2 id="profileEditTitle">بروفايل العضو</h2>
+          <button type="button" class="icon-btn" data-close aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="sheet-body">
+          <form class="form" id="profileForm" autocomplete="off">
+            <input type="hidden" id="pfId" />
+            <div class="photo-row">
+              <div class="photo-prev" id="pfPreview">؟</div>
+              <div class="photo-actions">
+                <label class="btn tiny primary" for="pfPhoto">اختار صورة</label>
+                <input id="pfPhoto" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                <button type="button" class="btn tiny ghost" id="pfPhotoClear">شيل الصورة</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="pfName">الاسم</label>
+              <input id="pfName" type="text" maxlength="60" />
+            </div>
+            <div class="field">
+              <label for="pfRole">المسمى</label>
+              <input id="pfRole" type="text" maxlength="60" placeholder="مثال: منسقة محتوى" />
+            </div>
+            <div class="field">
+              <label for="pfJoined">تاريخ الانضمام</label>
+              <input id="pfJoined" type="date" />
+            </div>
+            <div class="field">
+              <label for="pfTarget">هدف الشهر الشخصي (اختياري)</label>
+              <input id="pfTarget" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="مثال: 20" />
+            </div>
+            <div class="field">
+              <label for="pfNotes">ملاحظات</label>
+              <input id="pfNotes" type="text" maxlength="400" placeholder="اختياري" />
+            </div>
+            <p class="err" id="pfErr" hidden></p>
+            <button type="submit" class="btn primary wide">حفظ البروفايل</button>
+            <button type="button" class="btn danger wide" id="pfDelete">حذف العضو</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- شهر مقفول -->
+    <div class="sheet-wrap" id="monthSheet" hidden>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="monthSheetTitle">
+        <div class="sheet-head">
+          <h2 id="monthSheetTitle">شهر مقفول</h2>
+          <button type="button" class="icon-btn" data-close aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="sheet-body" id="monthSheetBody"></div>
+      </div>
+    </div>
+
+    <!-- تقرير الأسبوع -->
+    <div class="sheet-wrap" id="reportSheet" hidden>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="reportSheetTitle">
+        <div class="sheet-head">
+          <h2 id="reportSheetTitle">تقرير الأسبوع</h2>
+          <button type="button" class="icon-btn" data-close aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="sheet-body" id="reportBody"></div>
+      </div>
+    </div>
+
+    <!-- دخول -->
+    <div class="sheet-wrap" id="loginSheet" hidden>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+        <div class="sheet-head">
+          <h2 id="loginTitle">دخول المدير</h2>
+          <button type="button" class="icon-btn" data-close aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="sheet-body">
+          <form class="form" id="loginForm" autocomplete="off">
+            <div class="field">
+              <label for="loginPw">كلمة السر</label>
+              <input id="loginPw" type="password" autocomplete="current-password" />
+            </div>
+            <p class="err" id="loginErr" hidden></p>
+            <button type="submit" class="btn primary wide">دخول</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- تعديل حركة -->
+    <div class="sheet-wrap" id="editSheet" hidden>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+        <div class="sheet-head">
+          <h2 id="editTitle">تعديل حركة</h2>
+          <button type="button" class="icon-btn" data-close aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div class="sheet-body">
+          <form class="form" id="editForm" autocomplete="off">
+            <input type="hidden" id="editId" />
+            <div class="field">
+              <label for="editMember">العضو</label>
+              <select id="editMember"></select>
+            </div>
+            <div class="field">
+              <label for="editReason">البند</label>
+              <select id="editReason"></select>
+            </div>
+            <div class="field" id="editPointsWrap" hidden>
+              <label for="editPoints">النقاط</label>
+              <input id="editPoints" type="number" inputmode="numeric" step="1" min="-1000" max="1000" />
+            </div>
+            <div class="field">
+              <label for="editDate">التاريخ</label>
+              <input id="editDate" type="date" />
+            </div>
+            <div class="field">
+              <label for="editNote" id="editNoteLabel">ملاحظة (اختياري)</label>
+              <input id="editNote" type="text" maxlength="200" />
+            </div>
+            <p class="err" id="editErr" hidden></p>
+            <button type="submit" class="btn primary wide">حفظ التعديل</button>
+            <button type="button" class="btn danger wide" id="deleteBtn">حذف الحركة</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <script src="js/site-config.js?v=22" defer></script>
+    <script src="js/api.js?v=22" defer></script>
+    <script src="js/charts.js?v=22" defer></script>
+    <script src="js/report.js?v=22" defer></script>
+    <script src="js/app.js?v=22" defer></script>
+  </body>
+</html>
